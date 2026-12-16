@@ -1,0 +1,148 @@
+.leads-page {
+  display: grid;
+  gap: 32px;
+}
+
+/* Header card */
+.leads-header-card {
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.leads-header-card__left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.leads-header-card__title {
+  margin: 0;
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.2;
+}
+
+.leads-header-card__badge {
+  display: inline-flex;
+  align-items: center;
+  background: #FFEDD5;
+  color: #C2410C;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.leads-header-card__right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.leads-refresh-btn {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: #6B7280;
+  border-radius: 8px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.leads-refresh-btn:hover {
+  background: #F3F4F6;
+  color: #374151;
+}
+
+.leads-refresh-btn:focus-visible {
+  outline: 2px solid #F97316;
+  outline-offset: 2px;
+}
+
+.leads-filter-modal .cf-modal__header {
+  padding: 32px 36px 20px;
+}
+
+.leads-filter-modal .cf-modal__title {
+  font-size: 32px;
+}
+
+.leads-filter-modal .cf-modal__body {
+  padding: 0 36px 24px;
+}
+
+.leads-filter-modal .cf-modal__footer {
+  padding: 20px 36px 28px;
+  justify-content: center;
+}
+
+.leads-filter-modal .cf-btn {
+  width: 180px;
+}
+
+.leads-filter-modal .cf-grid {
+  column-gap: 24px;
+  row-gap: 20px;
+}
+
+.leads-filter-status {
+  grid-column: 1 / -1;
+}
+
+.leads-filter-status .cf-select-wrap {
+  width: calc(50% - 12px);
+}
+
+.leads-filter-modal .cf-date-wrap .cf-input--date::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  cursor: pointer;
+}
+
+.leads-filter-date-chevron {
+  right: 20px;
+}
+
+@media (max-width: 768px) {
+  .leads-header-card {
+    padding: 16px;
+  }
+
+  .leads-filter-modal .cf-modal__header {
+    padding: 24px 20px 16px;
+  }
+
+  .leads-filter-modal .cf-modal__body {
+    padding: 0 20px 20px;
+  }
+
+  .leads-filter-modal .cf-modal__footer {
+    padding: 16px 20px 24px;
+    gap: 16px;
+  }
+
+  .leads-filter-modal .cf-btn {
+    width: auto;
+    min-width: 0;
+    flex: 1 1 0;
+  }
+
+  .leads-filter-status .cf-select-wrap {
+    width: 100%;
+  }
+}

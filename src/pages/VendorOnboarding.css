@@ -1,0 +1,60 @@
+.vendor-onboarding-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 32px clamp(16px, 5vw, 64px);
+  background: #F4F6F8;
+}
+
+.vendor-onboarding-page > .new-vendor-page {
+  width: min(1280px, 100%);
+  margin: 0 auto;
+}
+
+.vendor-onboarding-state {
+  width: min(560px, 100%);
+  margin: 18vh auto 0;
+  padding: 40px;
+  border: 1px solid #E5E7EB;
+  border-radius: 16px;
+  background: #ffffff;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
+.vendor-onboarding-state h1 {
+  margin: 0;
+  color: #111827;
+  font-size: 28px;
+}
+
+.vendor-onboarding-state p {
+  margin: 12px 0 0;
+  color: #6B7280;
+  font-size: 16px;
+}
+
+.nv-public-title {
+  margin: 0;
+  padding: 0 0 24px;
+  color: #111827;
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.new-vendor-page--public .nv-header-card {
+  padding-top: 28px;
+}
+
+.new-vendor-page--public .nv-footer {
+  justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+  .vendor-onboarding-page {
+    padding: 16px;
+  }
+
+  .vendor-onboarding-state {
+    padding: 28px 20px;
+  }
+}
