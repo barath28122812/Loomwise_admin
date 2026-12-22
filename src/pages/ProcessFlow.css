@@ -1,0 +1,56 @@
+﻿.pf-page { display:grid; gap:24px; }
+.pf-header-card { background:#fff; border:1px solid #E5E7EB; border-radius:16px; padding:24px 28px; display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; }
+.pf-header-left { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+.pf-title { margin:0; font-size:40px; line-height:1.2; font-weight:700; color:#111827; }
+.pf-count { display:inline-flex; align-items:center; min-height:34px; padding:6px 16px; border-radius:999px; background:#FFEDD5; color:#C2410C; font-size:14px; font-weight:600; }
+.pf-header-right { display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+.pf-refresh { width:44px; height:44px; border:none; background:transparent; color:#F97316; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; padding:0; }
+.pf-refresh:hover { background:#FFF7ED; color:#EA580C; }
+.pf-primary-btn { height:56px; padding:0 30px; border:1px solid #F97316; border-radius:999px; background:#F97316; color:#fff; font-size:18px; font-weight:600; font-family:var(--font-sans); display:inline-flex; align-items:center; gap:10px; cursor:pointer; }
+.pf-primary-btn:hover { background:#EA580C; border-color:#EA580C; }
+
+.pf-table .rt-search { width:670px; max-width:100%; flex:0 1 670px; }
+.pf-table .rt-search__input { height:52px; border-radius:12px; font-size:16px; }
+.pf-table .rt-th { background:#F3F4F6; color:#374151; font-weight:600; font-size:14px; }
+.pf-table .rt-td, .pf-table .rt-row { height:72px; }
+.pf-table .rt-td { font-size:15px; color:#111827; }
+.pf-table .rt-table-wrap { scrollbar-width:thin; scrollbar-color:#D1D5DB #F3F4F6; }
+.pf-table .rt-table-wrap::-webkit-scrollbar { height:8px; }
+.pf-table .rt-table-wrap::-webkit-scrollbar-track { background:#F3F4F6; border-radius:999px; }
+.pf-table .rt-table-wrap::-webkit-scrollbar-thumb { background:#D1D5DB; border-radius:999px; }
+.pf-table .rt-th[aria-sort="ascending"] .rt-sort-icon,
+.pf-table .rt-th[aria-sort="descending"] .rt-sort-icon,
+.pf-table .rt-th[aria-sort="ascending"] .rt-th__sort,
+.pf-table .rt-th[aria-sort="descending"] .rt-th__sort { color:#F97316; }
+
+.pf-by { display:block; color:#6B7280; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pf-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:28px 16px; color:#9CA3AF; }
+.pf-empty__icon { display:inline-flex; color:#9CA3AF; }
+.pf-empty__text { font-size:14px; font-weight:500; color:#6B7280; }
+
+/* Filter modal */
+.cf-modal.pf-filter-modal { overflow:visible; border-radius:16px; }
+.cf-modal.pf-filter-modal .cf-modal__header { padding:36px 36px 0 36px; }
+.cf-modal.pf-filter-modal .cf-modal__title { font-size:32px; font-weight:700; }
+.cf-modal.pf-filter-modal .cf-modal__body { padding:24px 36px 0 36px; overflow:visible; max-height:none; }
+.cf-modal.pf-filter-modal .cf-modal__footer.pf-filter-footer { padding:24px 36px 36px 36px; gap:36px; }
+.pf-filter-btn { min-width:180px; min-height:52px; font-size:18px; }
+.pf-filter-field { min-width:0; }
+.pf-status-dd .lw-dropdown__trigger { min-height:64px; height:64px; border-radius:12px; justify-content:center; text-align:center; padding-left:44px; padding-right:44px; position:relative; }
+.pf-status-dd .lw-dropdown__trigger span:first-child { flex:1; text-align:center; }
+.pf-status-dd .lw-dropdown__chevron { position:absolute; right:18px; top:50%; transform:translateY(-50%); }
+.pf-status-dd .lw-dropdown__trigger--open { border-color:#F97316; box-shadow:0 0 0 3px rgba(249,115,22,0.10); }
+.pf-status-dd-menu { border-radius:16px; }
+.pf-status-dd-menu .lw-dropdown-menu__options { max-height:320px; }
+.pf-status-dd-menu .lw-dropdown-menu__option { justify-content:center; text-align:center; }
+.pf-status-dd-menu .lw-dropdown-menu__option:hover,
+.pf-status-dd-menu .lw-dropdown-menu__option--selected { background:#FFEDD5; color:#C2410C; }
+
+@media (max-width: 768px) {
+  .pf-title { font-size:32px; }
+  .pf-table .rt-search { width:100%; flex-basis:100%; }
+  .cf-modal.pf-filter-modal .cf-modal__header { padding:24px 20px 0 20px; }
+  .cf-modal.pf-filter-modal .cf-modal__body { padding:20px 20px 0 20px; }
+  .cf-modal.pf-filter-modal .cf-modal__footer.pf-filter-footer { padding:20px; gap:16px; }
+  .pf-filter-btn { min-width:0; flex:1; }
+}

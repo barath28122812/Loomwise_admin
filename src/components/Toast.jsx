@@ -69,7 +69,12 @@ export default function Toast({ toast, onClose }) {
   return (
     <div className={`lw-toast lw-toast--${type}`} role="status" aria-live="polite">
       <Icon type={type} />
-      <span className="lw-toast__message">{toast.message}</span>
+      <span className="lw-toast__message">
+        {toast.message}
+        {toast.actionLabel && typeof toast.onAction === 'function' && (
+          <button type="button" className="lw-toast__action" onClick={toast.onAction}>{toast.actionLabel}</button>
+        )}
+      </span>
       <button type="button" className="lw-toast__close" aria-label="Close notification" onClick={onClose}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <line x1="18" y1="6" x2="6" y2="18" />

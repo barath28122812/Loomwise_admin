@@ -37,14 +37,32 @@ function formatDateTime(value) {
   return `${month}/${day}/${year} ${pad(hours)}:${minutes}:${seconds} ${ampm}`;
 }
 
+function getVendorLegalName(row) {
+  const legalBusinessName = String(row.legalBusinessName || '').trim();
+  if (legalBusinessName) return legalBusinessName;
+  const legacyLegalName = String(row.legalName || '').trim();
+  return legacyLegalName && legacyLegalName !== row.email ? legacyLegalName : '';
+}
+
 const COLUMNS = [
   { key: 'vendorId', label: 'Vendor Id', width: 160 },
-  { key: 'legalName', label: 'Legal Name', width: 280 },
+  {
+    key: 'legalName',
+    label: 'Legal Name',
+    width: 280,
+    getSearchValue: getVendorLegalName,
+    getSortValue: getVendorLegalName,
+    render: (row) => {
+      const legalName = getVendorLegalName(row);
+      return <span className="rt-cell-text" title={legalName}>{legalName}</span>;
+    },
+  },
   { key: 'email', label: 'Email', width: 320 },
   {
     key: 'createdAt',
     label: 'Created At',
     width: 220,
+    searchable: false,
     render: (row) => <span className="rt-cell-text" title={formatDateTime(row.createdAt)}>{formatDateTime(row.createdAt)}</span>,
     getSortValue: (row) => {
       const t = new Date(row.createdAt).getTime();
@@ -56,6 +74,7 @@ const COLUMNS = [
     key: 'updatedAt',
     label: 'Updated At',
     width: 220,
+    searchable: false,
     render: (row) => <span className="rt-cell-text" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>,
     getSortValue: (row) => {
       const t = new Date(row.updatedAt).getTime();
@@ -63,9 +82,26 @@ const COLUMNS = [
     },
     getExportValue: (row) => formatDateTime(row.updatedAt),
   },
+  {
+    key: 'status',
+    label: 'Status',
+    width: 170,
+    searchable: false,
+    render: (row) => {
+      const status = row.status || row.vendorStatus || row.onboardingStatus || 'Pending Onboard';
+      return <span className={`vendors-status vendors-status--${status.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>{status}</span>;
+    },
+  },
 ];
 
-export default function Vendors({ onNewVendor }) {
+const COLUMN_SETTINGS = {
+  storageKey: 'loomwise-vendor-visible-columns',
+  alwaysVisibleKeys: ['vendorId'],
+  defaultVisibleKeys: ['legalName', 'email', 'createdAt', 'updatedAt'],
+  optionalColumnCount: 5,
+};
+
+export default function Vendors({ onNewVendor, onOpenVendor }) {
   const [vendors, setVendors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [linkInfo, setLinkInfo] = useState(null);
@@ -91,14 +127,27 @@ export default function Vendors({ onNewVendor }) {
     try {
       const data = await fetchVendors();
       setVendors(Array.isArray(data) ? data : []);
+    } catch (error) {
+      showToast({ type: 'error', message: error?.message || 'Unable to load vendors.' });
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadVendors();
-  }, []);
+    let active = true;
+    fetchVendors()
+      .then((data) => {
+        if (active) setVendors(Array.isArray(data) ? data : []);
+      })
+      .catch((error) => {
+        if (active) showToast({ type: 'error', message: error?.message || 'Unable to load vendors.' });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [showToast]);
 
   useEffect(() => () => {
     if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
@@ -170,18 +219,6 @@ export default function Vendors({ onNewVendor }) {
     setShowFilter(false);
   };
 
-  const handleDelete = (row) => {
-    setVendors((prev) => prev.filter((v) => v.vendorId !== row.vendorId));
-  };
-
-  const handleView = (row) => {
-    window.alert(`Vendor: ${row.legalName || row.vendorId}`);
-  };
-
-  const handleEdit = (row) => {
-    window.alert(`Edit vendor: ${row.legalName || row.vendorId}`);
-  };
-
   return (
     <div className="vendors-page">
       <section className="vendors-header-card">
@@ -221,10 +258,14 @@ export default function Vendors({ onNewVendor }) {
         filterActive={Boolean(appliedStatus)}
         pageResetKey={pageResetKey}
         showExport={false}
+        pageSizeOptions={[10, 25, 50, 100]}
+        columnSettings={COLUMN_SETTINGS}
+        portalRowActions
+        defaultSortKey="createdAt"
+        defaultSortDir="desc"
         getRowActions={(row) => [
-          { label: 'View', onClick: handleView },
-          { label: 'Edit', onClick: handleEdit },
-          { label: 'Delete', danger: true, onClick: handleDelete },
+          { label: '👁 View', onClick: () => onOpenVendor?.('view', row.vendorId) },
+          { label: '✏️ Edit', onClick: () => onOpenVendor?.('edit', row.vendorId) },
         ]}
       />
 

@@ -1,8 +1,15 @@
+import { isMockApiPath, mockApiFetch } from './services/mockApi';
+
 export async function apiFetch(path, options = {}) {
+  if (import.meta.env.VITE_USE_MOCK === 'true' && isMockApiPath(path)) {
+    return mockApiFetch(path, options);
+  }
+
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const res = await fetch(path, {
     credentials: 'include',
     headers: {
-      'Content-Type': 'application/json',
+      ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
       ...(options.headers || {}),
     },
     ...options,

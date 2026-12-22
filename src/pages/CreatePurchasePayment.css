@@ -1,0 +1,78 @@
+﻿.cpp-page { display:grid; gap:24px; }
+.cpp-header-card { background:#fff; border:1px solid #E5E7EB; border-radius:16px; padding:24px 28px; }
+.cpp-breadcrumb { display:flex; align-items:center; gap:10px; font-size:28px; font-weight:700; line-height:1.2; }
+.cpp-breadcrumb__link { border:none; background:transparent; padding:0; margin:0; font:inherit; color:#6B7280; cursor:pointer; }
+.cpp-breadcrumb__link:hover { color:#374151; }
+.cpp-breadcrumb__sep { color:#9CA3AF; font-weight:500; }
+.cpp-breadcrumb__current { color:#111827; }
+
+.cpp-form-card { background:#fff; border:1px solid #E5E7EB; border-radius:16px; padding:28px; }
+.cpp-section-title { margin:0 0 24px 0; font-size:22px; font-weight:700; color:#111827; }
+.cpp-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px 28px; }
+.cpp-field { min-width:0; }
+.cpp-field--comments { grid-column: span 1; }
+.cpp-label { display:block; margin-bottom:10px; font-size:20px; font-weight:500; color:#1F2937; line-height:1.4; }
+.cpp-req { color:#EF4444; margin-left:2px; }
+
+.cpp-input { width:100%; min-height:64px; box-sizing:border-box; padding:12px 20px; font-size:18px; font-family:var(--font-sans); color:#111827; background:#fff; border:1px solid #D1D5DB; border-radius:12px; outline:none; }
+.cpp-input::placeholder { color:#9CA3AF; }
+.cpp-input:focus { border:2px solid #F97316; padding:11px 19px; box-shadow:0 0 0 3px rgba(249,115,22,0.10); }
+.cpp-input--readonly { background:#F9FAFB; color:#6B7280; }
+.cpp-input--readonly:focus { border:1px solid #D1D5DB; padding:12px 20px; box-shadow:none; }
+.cpp-input--err { border-color:#EF4444; }
+.cpp-error { margin:8px 0 0 0; font-size:13px; color:#EF4444; line-height:1.4; }
+.cpp-hint { margin:8px 0 0 0; font-size:13px; color:#6B7280; line-height:1.4; }
+
+.cpp-dd .lw-dropdown__trigger { min-height:64px; height:64px; border-radius:12px; font-size:18px; text-align:left; padding-left:20px; }
+.cpp-dd .lw-dropdown__trigger .lw-dropdown__placeholder { color:#9CA3AF; }
+.cpp-disabled-wrap { pointer-events:none; }
+.cpp-disabled-wrap .lw-dropdown__trigger, .cpp-dd .lw-dropdown__trigger:disabled { background:#F9FAFB; color:#D1D5DB; border-color:#D1D5DB; }
+.cpp-disabled-wrap .lw-dropdown__placeholder { color:#D1D5DB !important; }
+.cpp-disabled-wrap .lw-dropdown__chevron { color:#D1D5DB; }
+
+/* Tag input */
+.cpp-tagbox { min-height:64px; box-sizing:border-box; padding:10px 14px; border:1px solid #D1D5DB; border-radius:12px; background:#fff; display:flex; flex-wrap:wrap; align-items:center; gap:8px; cursor:text; }
+.cpp-tagbox:focus-within { border:2px solid #F97316; padding:9px 13px; box-shadow:0 0 0 3px rgba(249,115,22,0.10); }
+.cpp-tagbox--err { border-color:#EF4444; }
+.cpp-tag { display:inline-flex; align-items:center; gap:8px; min-height:34px; padding:4px 10px; border-radius:8px; background:#FFEDD5; color:#C2410C; font-size:14px; font-weight:500; max-width:100%; }
+.cpp-tag__text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cpp-tag__remove { border:none; background:transparent; color:#C2410C; display:inline-flex; align-items:center; justify-content:center; padding:0; cursor:pointer; width:18px; height:18px; border-radius:4px; flex:0 0 auto; }
+.cpp-tag__remove:hover { background:rgba(194,65,12,0.10); }
+.cpp-tagbox__input { flex:1 1 160px; min-width:120px; border:none; outline:none; background:transparent; font-size:16px; font-family:var(--font-sans); color:#111827; padding:6px 4px; }
+.cpp-tagbox__input::placeholder { color:#9CA3AF; }
+
+/* File box */
+.cpp-filebox { min-height:64px; box-sizing:border-box; padding:12px 18px; border:1px solid #D1D5DB; border-radius:12px; background:#fff; display:flex; align-items:center; justify-content:space-between; gap:16px; cursor:pointer; }
+.cpp-filebox:hover { border-color:#9CA3AF; }
+.cpp-filebox:focus { outline:none; border:2px solid #F97316; padding:11px 17px; }
+.cpp-filebox--err { border-color:#EF4444; }
+.cpp-filebox__left { display:flex; align-items:center; gap:12px; min-width:0; }
+.cpp-filebox__icon { color:#6B7280; display:inline-flex; flex:0 0 auto; }
+.cpp-filebox__placeholder { color:#6B7280; font-size:18px; }
+.cpp-filebox__name { color:#111827; font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cpp-filebox__upload { color:#F97316; display:inline-flex; flex:0 0 auto; }
+
+/* Money input */
+.cpp-money { min-height:64px; box-sizing:border-box; border:1px solid #D1D5DB; border-radius:12px; background:#fff; display:flex; align-items:center; overflow:hidden; }
+.cpp-money:focus-within { border:2px solid #F97316; box-shadow:0 0 0 3px rgba(249,115,22,0.10); }
+.cpp-money--err { border-color:#EF4444; }
+.cpp-money__prefix { padding:0 0 0 18px; color:#6B7280; font-size:18px; flex:0 0 auto; }
+.cpp-money:focus-within .cpp-money__prefix { padding-left:17px; }
+.cpp-money__input { flex:1; min-width:0; height:62px; border:none; outline:none; background:transparent; padding:0 18px 0 10px; font-size:18px; font-family:var(--font-sans); color:#111827; }
+.cpp-money:focus-within .cpp-money__input { height:60px; padding-right:17px; }
+.cpp-money__input::placeholder { color:#9CA3AF; }
+
+.cpp-textarea { width:100%; min-height:220px; box-sizing:border-box; padding:16px 20px; font-size:18px; font-family:var(--font-sans); color:#111827; background:#fff; border:1px solid #D1D5DB; border-radius:12px; outline:none; resize:vertical; }
+.cpp-textarea::placeholder { color:#9CA3AF; }
+.cpp-textarea:focus { border:2px solid #F97316; padding:15px 19px; box-shadow:0 0 0 3px rgba(249,115,22,0.10); }
+
+.cpp-form-footer { margin-top:28px; padding-top:24px; border-top:1px solid #E5E7EB; display:flex; justify-content:flex-end; }
+.cpp-create-btn { min-width:160px; height:56px; padding:0 34px; border-radius:999px; border:1px solid #F97316; background:#F97316; color:#fff; font-size:18px; font-weight:600; font-family:var(--font-sans); cursor:pointer; }
+.cpp-create-btn:hover { background:#EA580C; border-color:#EA580C; }
+
+@media (max-width: 1200px) { .cpp-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width: 768px) {
+  .cpp-grid { grid-template-columns:1fr; }
+  .cpp-form-card { padding:20px; }
+  .cpp-breadcrumb { font-size:24px; flex-wrap:wrap; }
+}

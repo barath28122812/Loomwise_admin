@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import './Login.css';
 
-export default function Login({ redirectTo = '/contacts', onSuccess }) {
+export default function Login({ redirectTo = '/dashboard', onSuccess }) {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -29,7 +29,7 @@ export default function Login({ redirectTo = '/contacts', onSuccess }) {
     setError('');
     try {
       await login({ email: email.trim(), password, remember });
-      onSuccess?.(redirectTo || '/contacts');
+      onSuccess?.(redirectTo || '/dashboard');
     } catch (err) {
       setError(err?.message || 'Invalid email or password');
     } finally {

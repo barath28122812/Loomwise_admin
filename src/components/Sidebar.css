@@ -61,6 +61,14 @@
   color: #ffffff;
 }
 
+.sidebar__item--freight.sidebar__item--active {
+  background: #F97316;
+}
+
+.sidebar__item--freight.sidebar__item--active:hover {
+  background: #EA580C;
+}
+
 .sidebar__item-icon {
   width: 24px;
   height: 24px;
@@ -140,6 +148,8 @@
   pointer-events: none;
 }
 
+.sidebar__mobile-top { display: none; }
+
 /* Expanded (hover) */
 .sidebar--expanded {
   width: 300px;
@@ -165,6 +175,14 @@
   background: #FB923C;
 }
 
+.sidebar--expanded .sidebar__item--freight.sidebar__item--active {
+  background: #F97316;
+}
+
+.sidebar--expanded .sidebar__item--freight.sidebar__item--active:hover {
+  background: #EA580C;
+}
+
 .sidebar--expanded .sidebar__item-label {
   display: inline;
 }
@@ -183,15 +201,52 @@
   padding-right: 24px;
 }
 
-@media (max-width: 1024px) {
+/* Tablet: collapsed icon-only sidebar by default; hover expands over content */
+@media (min-width: 640px) and (max-width: 1023px) {
   .sidebar {
-    transform: translateX(calc(-100% - 30px));
+    top: 16px;
+    left: 16px;
+    bottom: 16px;
+    width: 88px;
+    transform: none;
+    z-index: 70;
+  }
+  .sidebar--expanded {
     width: 300px;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.22);
+  }
+  .sidebar__collapse-handle { display: none; }
+}
+
+/* Mobile: hidden drawer */
+@media (max-width: 639px) {
+  .sidebar {
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(320px, calc(100vw - 24px));
+    border-radius: 0 20px 20px 0;
+    transform: translateX(calc(-100% - 30px));
+    transition: transform 250ms ease;
+    z-index: 80;
   }
   .sidebar--mobile-open {
     transform: translateX(0);
   }
-  .sidebar__nav { padding: 24px 0; }
+  .sidebar__mobile-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 20px 0 20px;
+    color: #fff;
+  }
+  .sidebar__mobile-title { font-size: 18px; font-weight: 700; }
+  .sidebar__mobile-close {
+    width: 40px; height: 40px; border: none; background: rgba(255,255,255,0.12); color: #fff;
+    border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .sidebar__mobile-close:hover { background: rgba(255,255,255,0.2); }
+  .sidebar__nav { padding: 16px 0 24px 0; }
   .sidebar__item {
     width: calc(100% - 32px);
     margin: 0 16px;
@@ -205,6 +260,7 @@
   }
   .sidebar__item-label { display: inline; }
   .sidebar__chevron { display: inline-grid; place-items: center; width: 20px; height: 20px; }
+  .sidebar__subnav { display: grid; margin: 8px 0 0 80px; gap: 6px; padding-right: 24px; }
   .sidebar__footer { display: block; }
   .sidebar__collapse-handle { display: none; }
 }

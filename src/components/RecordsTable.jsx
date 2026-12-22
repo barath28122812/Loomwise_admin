@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import FilterModal from './FilterModal';
 import './RecordsTable.css';
 
 const DEFAULT_PAGE_SIZE_OPTIONS = [10, 25, 50];
@@ -47,6 +49,7 @@ export default function RecordsTable({
   searchPlaceholder = 'Search',
   searchAriaLabel = 'Search',
   emptyMessage = 'No records yet',
+  emptyContent = null,
   loadingMessage = 'Loading...',
   pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   defaultPageSize = 10,
@@ -64,6 +67,8 @@ export default function RecordsTable({
   minWidth = 1180,
   defaultSortKey = '',
   defaultSortDir = 'asc',
+  columnSettings,
+  portalRowActions = false,
   expandable = false,
   renderExpandedRow,
   className = '',
@@ -74,30 +79,69 @@ export default function RecordsTable({
   const [expandedKeys, setExpandedKeys] = useState({});
   const [pageSize, setPageSize] = useState(defaultPageSize);
   const [page, setPage] = useState(1);
-  const [visibleKeys, setVisibleKeys] = useState(() => columns.map((c) => c.key));
+  const [visibleKeys, setVisibleKeys] = useState(() => {
+    if (!columnSettings) return columns.map((c) => c.key);
+    const alwaysVisible = columnSettings.alwaysVisibleKeys || [];
+    let saved = columnSettings.defaultVisibleKeys || [];
+    try {
+      const value = localStorage.getItem(columnSettings.storageKey);
+      const parsed = value ? JSON.parse(value) : null;
+      if (Array.isArray(parsed)) {
+        const selectable = parsed.filter((key) =>
+          !alwaysVisible.includes(key) && columns.some((column) => column.key === key)
+        );
+        if (selectable.length) saved = selectable;
+      }
+    } catch {
+      // Use default column visibility when storage is unavailable.
+    }
+    return [...new Set([
+      ...alwaysVisible,
+      ...saved.filter((key) => columns.some((column) => column.key === key)),
+    ])];
+  });
   const [showColsMenu, setShowColsMenu] = useState(false);
   const [openRowMenu, setOpenRowMenu] = useState(null);
+  const [draftVisibleKeys, setDraftVisibleKeys] = useState([]);
+  const [rowMenuPosition, setRowMenuPosition] = useState(null);
   const colsMenuRef = useRef(null);
   const rowMenuRef = useRef(null);
+  const rowMenuAnchorRef = useRef(null);
 
   useEffect(() => {
     const onDocDown = (e) => {
       if (colsMenuRef.current && !colsMenuRef.current.contains(e.target)) setShowColsMenu(false);
-      if (rowMenuRef.current && !rowMenuRef.current.contains(e.target)) setOpenRowMenu(null);
+      if (rowMenuRef.current && !rowMenuRef.current.contains(e.target)
+        && rowMenuAnchorRef.current && !rowMenuAnchorRef.current.contains(e.target)) {
+        setOpenRowMenu(null);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setOpenRowMenu(null);
+        setShowColsMenu(false);
+      }
     };
     document.addEventListener('mousedown', onDocDown);
-    return () => document.removeEventListener('mousedown', onDocDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, []);
 
   useEffect(() => {
     // Keep visible columns in sync when column definitions change.
     setVisibleKeys((prev) => {
       const valid = prev.filter((k) => columns.some((c) => c.key === k));
+      if (columnSettings) {
+        return [...new Set([...(columnSettings.alwaysVisibleKeys || []), ...valid])];
+      }
       const missing = columns.filter((c) => !valid.includes(c.key)).map((c) => c.key);
       const next = [...valid, ...missing];
       return next.length ? next : columns.map((c) => c.key);
     });
-  }, [columns]);
+  }, [columns, columnSettings]);
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -106,7 +150,7 @@ export default function RecordsTable({
       columns.some((col) => {
         const raw = row[col.key];
         const value = typeof col.getSearchValue === 'function' ? col.getSearchValue(row) : raw;
-        return String(value ?? '').toLowerCase().includes(q);
+        return col.searchable !== false && String(value ?? '').toLowerCase().includes(q);
       })
     );
   }, [rows, search, columns]);
@@ -151,6 +195,41 @@ export default function RecordsTable({
       }
       return [...prev, key];
     });
+  };
+
+  const optionalColumnKeys = columnSettings
+    ? columns.filter((column) => !(columnSettings.alwaysVisibleKeys || []).includes(column.key)).map((column) => column.key)
+    : [];
+
+  const openColumnsDialog = () => {
+    setDraftVisibleKeys(visibleKeys.filter((key) => !((columnSettings.alwaysVisibleKeys || []).includes(key))));
+    setShowColsMenu(true);
+  };
+
+  const applyColumnSettings = () => {
+    const selected = optionalColumnKeys.filter((key) => draftVisibleKeys.includes(key));
+    const nextSelected = selected.length ? selected : optionalColumnKeys.slice(0, 1);
+    setVisibleKeys([...(columnSettings.alwaysVisibleKeys || []), ...nextSelected]);
+    try {
+      localStorage.setItem(columnSettings.storageKey, JSON.stringify(nextSelected));
+    } catch (error) {
+      console.error('Unable to save table column preferences.', error);
+    }
+    setShowColsMenu(false);
+  };
+
+  const positionRowMenu = (key, button) => {
+    if (openRowMenu === key) {
+      setOpenRowMenu(null);
+      return;
+    }
+    const rect = button.getBoundingClientRect();
+    setRowMenuPosition({
+      top: Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - 100)),
+      left: Math.max(8, rect.right - 156),
+    });
+    rowMenuAnchorRef.current = button;
+    setOpenRowMenu(key);
   };
 
   const handleExport = () => {
@@ -254,14 +333,21 @@ export default function RecordsTable({
           <thead>
             <tr>
               {expandable && <th className="rt-th rt-th--expand" aria-label="Expand" />}
-              {visibleColumns.map((col) => (
-                <th key={col.key} className="rt-th" style={col.width ? { width: col.width, minWidth: col.width } : undefined} aria-sort={sortKey === col.key ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-                  <button type="button" className="rt-th__sort" onClick={() => handleSort(col.key)} title={`Sort by ${col.label}`}>
-                    <span className="rt-th__label">{col.label}</span>
-                    <SortIcon direction={sortKey === col.key ? sortDir : 'none'} />
-                  </button>
-                </th>
-              ))}
+              {visibleColumns.map((col) => {
+                const sortable = col.sortable !== false;
+                return (
+                  <th key={col.key} className="rt-th" style={col.width ? { width: col.width, minWidth: col.width } : undefined} aria-sort={sortable ? (sortKey === col.key ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}>
+                    {sortable ? (
+                      <button type="button" className="rt-th__sort" onClick={() => handleSort(col.key)} title={`Sort by ${col.label}`}>
+                        <span className="rt-th__label">{col.label}</span>
+                        <SortIcon direction={sortKey === col.key ? sortDir : 'none'} />
+                      </button>
+                    ) : (
+                      <span className="rt-th__label" style={{ padding: '0 2px' }}>{col.label}</span>
+                    )}
+                  </th>
+                );
+              })}
               <th className="rt-th rt-th--actions">
                 <div className="rt-th__actions-inner" ref={colsMenuRef}>
                   <button
@@ -269,14 +355,14 @@ export default function RecordsTable({
                     className="rt-colvis-btn"
                     aria-label="Show or hide columns"
                     aria-expanded={showColsMenu}
-                    onClick={() => setShowColsMenu((v) => !v)}
+                    onClick={() => columnSettings ? openColumnsDialog() : setShowColsMenu((v) => !v)}
                   >
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                       <rect x="3" y="4" width="7" height="16" rx="1" />
                       <rect x="14" y="4" width="7" height="16" rx="1" />
                     </svg>
                   </button>
-                  {showColsMenu && (
+                  {showColsMenu && !columnSettings && (
                     <div className="rt-colvis-menu" role="menu">
                       {columns.map((col) => (
                         <label key={col.key} className="rt-colvis-menu__item">
@@ -301,7 +387,7 @@ export default function RecordsTable({
             {showEmpty && (
               <tr className="rt-row">
                 <td className="rt-td rt-td--empty" colSpan={visibleColumns.length + 1 + (expandable ? 1 : 0)}>
-                  <span className="rt-empty-text">{emptyMessage}</span>
+                  {emptyContent || <span className="rt-empty-text">{emptyMessage}</span>}
                 </td>
               </tr>
             )}
@@ -340,13 +426,15 @@ export default function RecordsTable({
                       </td>
                     ))}
                     <td className="rt-td rt-td--actions">
-                      <div className="rt-row-actions" ref={openRowMenu === key ? rowMenuRef : null}>
+                      <div className="rt-row-actions" ref={!portalRowActions && openRowMenu === key ? rowMenuRef : null}>
                         <button
                           type="button"
                           className="rt-row-menu-btn"
                           aria-label="Row actions"
                           aria-expanded={openRowMenu === key}
-                          onClick={() => setOpenRowMenu((prev) => (prev === key ? null : key))}
+                          onClick={(event) => portalRowActions
+                            ? positionRowMenu(key, event.currentTarget)
+                            : setOpenRowMenu((prev) => (prev === key ? null : key))}
                         >
                           <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                             <circle cx="5" cy="12" r="1.8" />
@@ -354,7 +442,7 @@ export default function RecordsTable({
                             <circle cx="19" cy="12" r="1.8" />
                           </svg>
                         </button>
-                        {openRowMenu === key && (
+                        {openRowMenu === key && !portalRowActions && (
                           <div className="rt-row-menu" role="menu">
                             {actions.map((action) => (
                               <button
@@ -387,6 +475,134 @@ export default function RecordsTable({
           </tbody>
         </table>
       </div>
+
+      <div className="rt-mobile-cards" aria-label="Records list">
+        {loading && <div className="rt-mobile-empty">{loadingMessage}</div>}
+        {showEmpty && <div className="rt-mobile-empty">{emptyContent || <span className="rt-empty-text">{emptyMessage}</span>}</div>}
+        {!loading && pagedRows.map((row, index) => {
+          const key = getKey(row, index);
+          const actions = typeof getRowActions === 'function' ? getRowActions(row) : [];
+          const mainCol = visibleColumns[0];
+          const statusCol = visibleColumns.find((c) => /status/i.test(c.key) || /status/i.test(c.label));
+          const detailCols = visibleColumns.filter((c) => c !== mainCol && c !== statusCol);
+          const renderVal = (col) => (typeof col.render === 'function' ? col.render(row) : <span className="rt-cell-text" title={String(row[col.key] ?? '')}>{String(row[col.key] ?? '-')}</span>);
+          return (
+            <article className="rt-mcard" key={`m-${key}`}>
+              <div className="rt-mcard__top">
+                <div className="rt-mcard__main">
+                  <div className="rt-mcard__title">{mainCol ? renderVal(mainCol) : null}</div>
+                  {statusCol ? <div className="rt-mcard__status">{renderVal(statusCol)}</div> : null}
+                </div>
+                <div className="rt-row-actions" ref={!portalRowActions && openRowMenu === `m-${key}` ? rowMenuRef : null}>
+                  <button
+                    type="button"
+                    className="rt-row-menu-btn"
+                    aria-label="Row actions"
+                    aria-expanded={openRowMenu === `m-${key}`}
+                    onClick={(event) => portalRowActions
+                      ? positionRowMenu(`m-${key}`, event.currentTarget)
+                      : setOpenRowMenu((prev) => (prev === `m-${key}` ? null : `m-${key}`))}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <circle cx="5" cy="12" r="1.8" />
+                      <circle cx="12" cy="12" r="1.8" />
+                      <circle cx="19" cy="12" r="1.8" />
+                    </svg>
+                  </button>
+                  {openRowMenu === `m-${key}` && !portalRowActions && (
+                    <div className="rt-row-menu" role="menu">
+                      {actions.map((action) => (
+                        <button
+                          key={action.label}
+                          type="button"
+                          className={`rt-row-menu__item ${action.danger ? 'rt-row-menu__item--danger' : ''}`}
+                          onClick={() => {
+                            setOpenRowMenu(null);
+                            action.onClick(row);
+                          }}
+                        >
+                          {action.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+              {detailCols.length > 0 && (
+                <div className="rt-mcard__details">
+                  {detailCols.map((col) => (
+                    <div className="rt-mcard__field" key={col.key}>
+                      <span className="rt-mcard__label">{col.label}</span>
+                      <div className="rt-mcard__value">{renderVal(col)}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+
+      {columnSettings && showColsMenu && (
+        <FilterModal
+          title={columnSettings.title || 'Customize Columns'}
+          subtitle={columnSettings.subtitle || 'Select which columns to display in the table.'}
+          onClose={() => setShowColsMenu(false)}
+          onReset={() => {
+            setDraftVisibleKeys(columnSettings.defaultVisibleKeys || []);
+          }}
+          onApply={applyColumnSettings}
+          width={480}
+          bodyMaxHeight={400}
+          className="rt-columns-modal"
+          footerGap={12}
+        >
+          <div className="rt-columns-modal__count">
+            <span>{draftVisibleKeys.length} of {columnSettings.optionalColumnCount} columns selected</span>
+            <button type="button" onClick={() => setDraftVisibleKeys(optionalColumnKeys)}>Select All</button>
+          </div>
+          <div className="rt-columns-modal__options">
+            {columns.filter((column) => !(columnSettings.alwaysVisibleKeys || []).includes(column.key)).map((column) => (
+              <label className="rt-columns-modal__option" key={column.key}>
+                <span>{column.label}</span>
+                <input
+                  type="checkbox"
+                  checked={draftVisibleKeys.includes(column.key)}
+                  disabled={draftVisibleKeys.includes(column.key) && draftVisibleKeys.length === 1}
+                  onChange={() => setDraftVisibleKeys((prev) => prev.includes(column.key)
+                    ? (prev.length > 1 ? prev.filter((key) => key !== column.key) : prev)
+                    : [...prev, column.key])}
+                />
+              </label>
+            ))}
+          </div>
+          <p className="rt-columns-modal__note">* At least 1 column must be visible</p>
+        </FilterModal>
+      )}
+
+      {portalRowActions && openRowMenu && rowMenuPosition && createPortal((() => {
+        const rowKeyValue = String(openRowMenu).replace(/^m-/, '');
+        const activeRow = pagedRows.find((row, index) => String(getKey(row, index)) === rowKeyValue);
+        const actions = activeRow && typeof getRowActions === 'function' ? getRowActions(activeRow) : [];
+        return (
+          <div className="rt-row-menu rt-row-menu--portal" role="menu" ref={rowMenuRef} style={rowMenuPosition}>
+            {actions.map((action) => (
+              <button
+                key={action.label}
+                type="button"
+                className={`rt-row-menu__item ${action.danger ? 'rt-row-menu__item--danger' : ''}`}
+                role="menuitem"
+                onClick={() => {
+                  setOpenRowMenu(null);
+                  action.onClick(activeRow);
+                }}
+              >
+                {action.label}
+              </button>
+            ))}
+          </div>
+        );
+      })(), document.body)}
 
       <div className="rt-footer">
         <div className="rt-footer__left">

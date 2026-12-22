@@ -1,7 +1,70 @@
 import { useState } from 'react'
+import Dropdown from '../components/Dropdown'
+import { getStatesForCountry, getCitiesForState } from '../data/locationData'
+import CountryCodePicker from '../components/CountryCodePicker'
 import './CreateDistributor.css'
 
 const TABS = ['Basic Info', 'Other Details', 'Department POCs', 'Address', 'Banks', 'Documents', 'Comments', 'Terms']
+
+const CS_EXECUTIVE_OPTIONS = [
+  { value: 'salesrep@yzcalo.com', label: 'Sale Rep (salesrep@yzcalo.com)' },
+  { value: 'ajith.cj@aaludra.com', label: 'Ajith CJ (ajith.cj@aaludra.com)' },
+  { value: 'csexecutive@olipii.com', label: 'emailtest CS (csexecutive@olipii.com)' },
+  { value: 'ezhilarasi@ooynib.com', label: 'test admin (ezhilarasi@ooynib.com)' },
+  { value: 'newcs@gmaill.com', label: 'New CS (newcs@gmaill.com)' },
+  { value: 'jack.sparrow-cs@sparkpolo.com', label: 'Jack Sparrow (jack.sparrow-cs@sparkpolo.com)' },
+  { value: 'ragul.g@aaludra.com', label: 'Adams John (ragul.g@aaludra.com)' },
+  { value: 'bharath@ozsaip.com', label: 'Bharath A (bharath@ozsaip.com)' },
+  { value: 'harikrishnan.r@aaludra.com', label: 'Harikrishnan RD (harikrishnan.r@aaludra.com)' },
+  { value: 'support@aaludra.com', label: 'Aaludra Support (support@aaludra.com)' },
+  { value: 'indrazith.m@aaludra.com', label: 'Indrazith M (indrazith.m@aaludra.com)' },
+]
+
+const FINANCE_EXECUTIVE_OPTIONS = [
+  { value: 'shivaji@yzcalo.com', label: 'Shivaji R (shivaji@yzcalo.com)' },
+  { value: 'ezhilarasi@ooynib.com', label: 'test admin (ezhilarasi@ooynib.com)' },
+  { value: 'suganyababu1110@gmail.com', label: 'Suganya Babu (suganyababu1110@gmail.com)' },
+  { value: 'will.turner-fi@sparkpolo.com', label: 'Will Turner (will.turner-fi@sparkpolo.com)' },
+  { value: 'ragul.g@aaludra.com', label: 'Adams John (ragul.g@aaludra.com)' },
+  { value: 'designlead@ozsaip.com', label: 'Design Lead (designlead@ozsaip.com)' },
+  { value: 'finance@ozsaip.com', label: 'Finance Admin (finance@ozsaip.com)' },
+  { value: 'harikrishnan.r@aaludra.com', label: 'Harikrishnan RD (harikrishnan.r@aaludra.com)' },
+  { value: 'support@aaludra.com', label: 'Aaludra Support (support@aaludra.com)' },
+  { value: 'indrazith.m@aaludra.com', label: 'Indrazith M (indrazith.m@aaludra.com)' },
+]
+
+const ACCOUNT_TYPE_OPTIONS = [
+  { value: 'National', label: 'National' },
+  { value: 'Independent', label: 'Independent' },
+]
+
+
+const EXTRA_LOCATION_DATA = {
+  'United Kingdom': {
+    'England': ['London', 'Manchester', 'Birmingham', 'Leeds'],
+    'Scotland': ['Edinburgh', 'Glasgow', 'Aberdeen'],
+    'Wales': ['Cardiff', 'Swansea', 'Newport'],
+    'Northern Ireland': ['Belfast', 'Derry'],
+  },
+  'Germany': {
+    'Bavaria': ['Munich', 'Nuremberg', 'Augsburg'],
+    'Berlin': ['Berlin'],
+    'Hesse': ['Frankfurt', 'Wiesbaden'],
+    'North Rhine-Westphalia': ['Cologne', 'Dusseldorf', 'Dortmund'],
+  },
+}
+
+function getStates(country) {
+  const fromData = getStatesForCountry(country)
+  if (fromData.length) return fromData
+  return Object.keys(EXTRA_LOCATION_DATA[country] || {})
+}
+function getCities(country, state) {
+  const fromData = getCitiesForState(country, state)
+  if (fromData.length) return fromData
+  return (EXTRA_LOCATION_DATA[country] && EXTRA_LOCATION_DATA[country][state]) || []
+}
+
 
 const initialForm = {
   assignCsExecutive: '',
@@ -18,6 +81,7 @@ const initialForm = {
   contactEmail: '',
   alternateEmail: '',
   phoneCode: '+1',
+  phoneCountryIso2: 'us',
   phoneNumber: '',
   phoneExt: '',
   faxNumber: '',
@@ -39,6 +103,7 @@ const initialForm = {
   procurementLastName: '',
   procurementEmail: '',
   procurementPhoneCode: '+1',
+  procurementPhoneCountryIso2: 'us',
   procurementPhoneNumber: '',
   procurementPhoneExt: '',
   apSameAsPrimary: false,
@@ -47,6 +112,7 @@ const initialForm = {
   apLastName: '',
   apEmail: '',
   apPhoneCode: '+1',
+  apPhoneCountryIso2: 'us',
   apPhoneNumber: '',
   apPhoneExt: '',
   resaleCertYesNo: 'No',
@@ -99,6 +165,7 @@ export default function CreateDistributor({ region, nextContactId, onCancel, onS
   const [showDocModal, setShowDocModal] = useState(false)
   const [docForm, setDocForm] = useState({ documentName: '', updatedBy: '', documentType: 'External' })
   const [creditDocsFile, setCreditDocsFile] = useState(null)
+  const [saving, setSaving] = useState(false)
 
   const setField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }))
@@ -112,6 +179,7 @@ export default function CreateDistributor({ region, nextContactId, onCancel, onS
       procurementLastName: checked ? prev.contactLastName : '',
       procurementEmail: checked ? prev.contactEmail : '',
       procurementPhoneCode: checked ? prev.phoneCode : prev.procurementPhoneCode,
+      procurementPhoneCountryIso2: checked ? prev.phoneCountryIso2 : prev.procurementPhoneCountryIso2,
       procurementPhoneNumber: checked ? prev.phoneNumber : '',
       procurementPhoneExt: checked ? prev.phoneExt : '',
     }))
@@ -126,6 +194,7 @@ export default function CreateDistributor({ region, nextContactId, onCancel, onS
       apLastName: checked ? prev.contactLastName : '',
       apEmail: checked ? prev.contactEmail : '',
       apPhoneCode: checked ? prev.phoneCode : prev.apPhoneCode,
+      apPhoneCountryIso2: checked ? prev.phoneCountryIso2 : prev.apPhoneCountryIso2,
       apPhoneNumber: checked ? prev.phoneNumber : '',
       apPhoneExt: checked ? prev.phoneExt : '',
     }))
@@ -140,6 +209,7 @@ export default function CreateDistributor({ region, nextContactId, onCancel, onS
       apLastName: checked ? prev.procurementLastName : '',
       apEmail: checked ? prev.procurementEmail : '',
       apPhoneCode: checked ? prev.procurementPhoneCode : prev.apPhoneCode,
+      apPhoneCountryIso2: checked ? prev.procurementPhoneCountryIso2 : prev.apPhoneCountryIso2,
       apPhoneNumber: checked ? prev.procurementPhoneNumber : '',
       apPhoneExt: checked ? prev.procurementPhoneExt : '',
     }))
@@ -212,16 +282,34 @@ export default function CreateDistributor({ region, nextContactId, onCancel, onS
     return e
   }
 
-  const handleSaveContinue = () => {
+  const buildContactPayload = () => ({
+    ...form,
+    id: nextContactId,
+    onboardType: form.onboardType || 'By Loomwise',
+    contactType: form.contactType || 'Distributor',
+    legalName: form.legalBusinessName || 'New Distributor',
+    email: form.contactEmail || '',
+    status: 'Active',
+    requestedOn: new Date().toISOString(),
+    createdBy: 'You',
+  })
+
+  const handleSaveContinue = async () => {
     const e = validate()
     if (Object.keys(e).length > 0) {
       const firstKey = Object.keys(e)[0]
-      const el = document.querySelector(`[name="${firstKey}"]`)
+      const el = document.querySelector(`[name="${firstKey}"]`) || document.querySelector(`[data-field="${firstKey}"]`)
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
       return
     }
-    setBasicInfoSaved(true)
-    setActiveTab('Other Details')
+    if (saving) return
+    setSaving(true)
+    try {
+      const payload = buildContactPayload()
+      await onSave(payload)
+    } finally {
+      setSaving(false)
+    }
   }
 
   const handleNotifyFinance = () => {
@@ -261,17 +349,15 @@ export default function CreateDistributor({ region, nextContactId, onCancel, onS
     if (!form.commentDraft.trim()) return
     setForm((prev) => ({ ...prev, comments: [{ id: Date.now(), author: 'You', time: new Date().toLocaleString(), text: prev.commentDraft.trim() }, ...prev.comments], commentDraft: '' }))
   }
-  const handleSaveOnboard = () => {
-    const newContact = {
-      id: nextContactId,
-      onboardType: form.onboardType,
-      contactType: form.contactType,
-      legalName: form.legalBusinessName || 'New Distributor',
-      email: form.contactEmail || '',
+  const handleSaveOnboard = async () => {
+    if (saving) return
+    setSaving(true)
+    try {
+      const payload = buildContactPayload()
+      await onSave(payload)
+    } finally {
+      setSaving(false)
     }
-    onSave(newContact)
-    setToast('Distributor saved successfully')
-    setTimeout(() => setToast(''), 2500)
   }
 
   const isApDisabled = form.apSameAsPrimary || form.apSameAsProcurement
@@ -482,10 +568,26 @@ export default function CreateDistributor({ region, nextContactId, onCancel, onS
             <h3 className="cd-section__title">Internal Tracking</h3>
             <div className="cd-grid">
               <label className="cd-field"><span className="cd-label">Assign Branch<span className="required-star">*</span></span><input className="cd-input cd-input--readonly" value={region} readOnly name="assignBranch" /></label>
-              <label className="cd-field"><span className="cd-label">Assign CS Executive<span className="required-star">*</span></span><select className="cd-input" name="assignCsExecutive" value={form.assignCsExecutive} onChange={(e) => setField('assignCsExecutive', e.target.value)}><option value="">Select CS Executive</option><option value="cs-1">Jane Smith</option><option value="cs-2">John Doe</option></select>{errors.assignCsExecutive && <span className="cd-error">{errors.assignCsExecutive}</span>}</label>
-              <label className="cd-field"><span className="cd-label">Assign Finance Executive<span className="required-star">*</span></span><select className="cd-input" name="assignFinanceExecutive" value={form.assignFinanceExecutive} onChange={(e) => setField('assignFinanceExecutive', e.target.value)}><option value="">Select Finance Executive</option><option value="fin-1">Mike Ross</option><option value="fin-2">Rachel Zane</option></select>{errors.assignFinanceExecutive && <span className="cd-error">{errors.assignFinanceExecutive}</span>}</label>
-              <label className="cd-field"><span className="cd-label">Assign Sales Executive<span className="required-star">*</span></span><select className="cd-input" name="assignSalesExecutive" value={form.assignSalesExecutive} onChange={(e) => setField('assignSalesExecutive', e.target.value)}><option value="">Select Sales Executive</option><option value="sales-1">Harvey Specter</option><option value="sales-2">Louis Litt</option></select>{errors.assignSalesExecutive && <span className="cd-error">{errors.assignSalesExecutive}</span>}</label>
-              <label className="cd-field"><span className="cd-label">Account Type<span className="required-star">*</span></span><select className="cd-input" name="accountType" value={form.accountType} onChange={(e) => setField('accountType', e.target.value)}><option value="">Select Account Type</option><option value="credit">Credit</option><option value="cash">Cash</option></select>{errors.accountType && <span className="cd-error">{errors.accountType}</span>}</label>
+              <div className="cd-field" data-field="assignCsExecutive">
+                <span className="cd-label">Assign CS Executive<span className="required-star">*</span></span>
+                <Dropdown id="cd-assignCsExecutive" label="Assign CS Executive" className="cd-select-dropdown" placeholder="Select CS Executive" value={form.assignCsExecutive} searchable searchPlaceholder="Search..." options={CS_EXECUTIVE_OPTIONS} onChange={(val) => { setField('assignCsExecutive', val); setErrors((p) => ({...p, assignCsExecutive:''})) }} />
+                {errors.assignCsExecutive && <span className="cd-error">{errors.assignCsExecutive}</span>}
+              </div>
+              <div className="cd-field" data-field="assignFinanceExecutive">
+                <span className="cd-label">Assign Finance Executive<span className="required-star">*</span></span>
+                <Dropdown id="cd-assignFinanceExecutive" label="Assign Finance Executive" className="cd-select-dropdown" placeholder="Select Finance Executive" value={form.assignFinanceExecutive} searchable searchPlaceholder="Search..." options={FINANCE_EXECUTIVE_OPTIONS} onChange={(val) => { setField('assignFinanceExecutive', val); setErrors((p) => ({...p, assignFinanceExecutive:''})) }} />
+                {errors.assignFinanceExecutive && <span className="cd-error">{errors.assignFinanceExecutive}</span>}
+              </div>
+              <div className="cd-field" data-field="assignSalesExecutive">
+                <span className="cd-label">Assign Sales Executive<span className="required-star">*</span></span>
+                <Dropdown id="cd-assignSalesExecutive" label="Assign Sales Executive" className="cd-select-dropdown" placeholder="Select Sales Executive" value={form.assignSalesExecutive} searchable searchPlaceholder="Search..." options={CS_EXECUTIVE_OPTIONS} onChange={(val) => { setField('assignSalesExecutive', val); setErrors((p) => ({...p, assignSalesExecutive:''})) }} />
+                {errors.assignSalesExecutive && <span className="cd-error">{errors.assignSalesExecutive}</span>}
+              </div>
+              <div className="cd-field" data-field="accountType">
+                <span className="cd-label">Account Type<span className="required-star">*</span></span>
+                <Dropdown id="cd-accountType" label="Account Type" className="cd-select-dropdown" placeholder="Select Account Type" value={form.accountType} searchable searchPlaceholder="Search..." options={ACCOUNT_TYPE_OPTIONS} onChange={(val) => { setField('accountType', val); setErrors((p) => ({...p, accountType:''})) }} />
+                {errors.accountType && <span className="cd-error">{errors.accountType}</span>}
+              </div>
             </div>
           </section>
           <section className="cd-section">
@@ -501,11 +603,41 @@ export default function CreateDistributor({ region, nextContactId, onCancel, onS
               <label className="cd-field"><span className="cd-label">Contact Last Name<span className="required-star">*</span></span><input className="cd-input" name="contactLastName" value={form.contactLastName} onChange={(e) => setField('contactLastName', e.target.value)} placeholder="Enter your last name" />{errors.contactLastName && <span className="cd-error">{errors.contactLastName}</span>}</label>
               <label className="cd-field"><span className="cd-label">Contact Email<span className="required-star">*</span></span><input className="cd-input" name="contactEmail" type="email" value={form.contactEmail} onChange={(e) => setField('contactEmail', e.target.value)} placeholder="Enter your email address" />{errors.contactEmail && <span className="cd-error">{errors.contactEmail}</span>}</label>
               <label className="cd-field"><span className="cd-label">Enter alternate email address</span><input className="cd-input" name="alternateEmail" value={form.alternateEmail} onChange={(e) => setField('alternateEmail', e.target.value)} placeholder="Enter alternate email address" /></label>
-              <label className="cd-field cd-field--span2"><span className="cd-label">Phone Number<span className="required-star">*</span></span><div className="cd-phone-row"><select className="cd-input cd-input--code" value={form.phoneCode} onChange={(e) => setField('phoneCode', e.target.value)} aria-label="Phone country code"><option value="+1">🇺🇸 (+1)</option><option value="+44">🇬🇧 (+44)</option><option value="+49">🇩🇪 (+49)</option></select><input className="cd-input" name="phoneNumber" value={form.phoneNumber} onChange={(e) => setField('phoneNumber', e.target.value)} placeholder="Enter phone number" /><input className="cd-input cd-input--ext" value={form.phoneExt} onChange={(e) => setField('phoneExt', e.target.value)} placeholder="Ext" aria-label="Phone extension" /></div>{errors.phoneNumber && <span className="cd-error">{errors.phoneNumber}</span>}</label>
+              <label className="cd-field cd-field--span2"><span className="cd-label">Phone Number<span className="required-star">*</span></span><div className="cd-phone-row"><CountryCodePicker valueIso2={form.phoneCountryIso2} ariaLabel="Phone country code" onChange={(c) => { setField('phoneCountryIso2', c.iso2); setField('phoneCode', c.dialCode) }} /><input className="cd-input" name="phoneNumber" value={form.phoneNumber} onChange={(e) => setField('phoneNumber', e.target.value)} placeholder="Enter phone number" /><input className="cd-input cd-input--ext" value={form.phoneExt} onChange={(e) => setField('phoneExt', e.target.value)} placeholder="Ext" aria-label="Phone extension" /></div>{errors.phoneNumber && <span className="cd-error">{errors.phoneNumber}</span>}</label>
               <label className="cd-field"><span className="cd-label">Fax Number</span><input className="cd-input" name="faxNumber" value={form.faxNumber} onChange={(e) => setField('faxNumber', e.target.value)} placeholder="Enter your fax number" /></label>
-              <label className="cd-field"><span className="cd-label">Country<span className="required-star">*</span></span><select className="cd-input" name="country" value={form.country} onChange={(e) => { setField('country', e.target.value); setField('state', ''); setField('city', '') }}><option value="">Select Country</option><option value="USA">United States</option><option value="UK">United Kingdom</option><option value="DE">Germany</option></select>{errors.country && <span className="cd-error">{errors.country}</span>}</label>
-              <label className="cd-field"><span className="cd-label">State<span className="required-star">*</span></span><select className="cd-input" name="state" value={form.state} onChange={(e) => { setField('state', e.target.value); setField('city', '') }} disabled={!form.country}><option value="">Select State</option></select>{errors.state && <span className="cd-error">{errors.state}</span>}</label>
-              <label className="cd-field"><span className="cd-label">City<span className="required-star">*</span></span><select className="cd-input" name="city" value={form.city} onChange={(e) => setField('city', e.target.value)} disabled={!form.state}><option value="">Select City</option></select>{errors.city && <span className="cd-error">{errors.city}</span>}</label>
+              <label className="cd-field"><span className="cd-label">Country<span className="required-star">*</span></span><select className="cd-input" name="country" value={form.country} onChange={(e) => { setField('country', e.target.value); setField('state', ''); setField('city', ''); setErrors((p) => ({...p, country:'', state:'', city:''})) }}><option value="">Select Country</option><option value="United States">United States</option><option value="United Kingdom">United Kingdom</option><option value="Germany">Germany</option></select>{errors.country && <span className="cd-error">{errors.country}</span>}</label>
+              <div className="cd-field" data-field="state">
+                <span className="cd-label">State<span className="required-star">*</span></span>
+                <Dropdown
+                  id="cd-state"
+                  label="State"
+                  className="cd-select-dropdown"
+                  placeholder="Select State"
+                  value={form.state}
+                  disabled={!form.country}
+                  searchable
+                  searchPlaceholder="Search state"
+                  options={getStates(form.country).map((s) => ({ value: s, label: s }))}
+                  onChange={(val) => { setField('state', val); setField('city', ''); setErrors((p) => ({...p, state:'', city:''})) }}
+                />
+                {errors.state && <span className="cd-error">{errors.state}</span>}
+              </div>
+              <div className="cd-field" data-field="city">
+                <span className="cd-label">City<span className="required-star">*</span></span>
+                <Dropdown
+                  id="cd-city"
+                  label="City"
+                  className="cd-select-dropdown"
+                  placeholder="Select City"
+                  value={form.city}
+                  disabled={!form.state}
+                  searchable
+                  searchPlaceholder="Search city"
+                  options={getCities(form.country, form.state).map((c) => ({ value: c, label: c }))}
+                  onChange={(val) => { setField('city', val); setErrors((p) => ({...p, city:''})) }}
+                />
+                {errors.city && <span className="cd-error">{errors.city}</span>}
+              </div>
               <label className="cd-field"><span className="cd-label">Address Line 1<span className="required-star">*</span></span><input className="cd-input" name="addressLine1" value={form.addressLine1} onChange={(e) => setField('addressLine1', e.target.value)} placeholder="Enter Address Line 1" />{errors.addressLine1 && <span className="cd-error">{errors.addressLine1}</span>}</label>
               <label className="cd-field"><span className="cd-label">Address Line 2</span><input className="cd-input" name="addressLine2" value={form.addressLine2} onChange={(e) => setField('addressLine2', e.target.value)} placeholder="Enter Address Line 2" /></label>
               <label className="cd-field"><span className="cd-label">Zipcode<span className="required-star">*</span></span><input className="cd-input" name="zipcode" value={form.zipcode} onChange={(e) => setField('zipcode', e.target.value)} placeholder="Enter your zip code" />{errors.zipcode && <span className="cd-error">{errors.zipcode}</span>}</label>
@@ -530,7 +662,7 @@ export default function CreateDistributor({ region, nextContactId, onCancel, onS
               <label className="cd-field"><span className="cd-label">Procurement First Name<span className="required-star">*</span></span><input className="cd-input" name="procurementFirstName" value={form.procurementFirstName} onChange={(e) => setField('procurementFirstName', e.target.value)} placeholder="Enter Procurement First Name" disabled={isProcDisabled} />{errors.procurementFirstName && <span className="cd-error">{errors.procurementFirstName}</span>}</label>
               <label className="cd-field"><span className="cd-label">Procurement Last Name<span className="required-star">*</span></span><input className="cd-input" name="procurementLastName" value={form.procurementLastName} onChange={(e) => setField('procurementLastName', e.target.value)} placeholder="Enter Procurement Last Name" disabled={isProcDisabled} />{errors.procurementLastName && <span className="cd-error">{errors.procurementLastName}</span>}</label>
               <label className="cd-field"><span className="cd-label">Procurement Email<span className="required-star">*</span></span><input className="cd-input" name="procurementEmail" type="email" value={form.procurementEmail} onChange={(e) => setField('procurementEmail', e.target.value)} placeholder="Enter Procurement Email" disabled={isProcDisabled} />{errors.procurementEmail && <span className="cd-error">{errors.procurementEmail}</span>}</label>
-              <label className="cd-field cd-field--span2"><span className="cd-label">Procurement Phone Number</span><div className="cd-phone-row"><select className="cd-input cd-input--code" value={form.procurementPhoneCode} onChange={(e) => setField('procurementPhoneCode', e.target.value)} disabled={isProcDisabled} aria-label="Procurement phone country code"><option value="+1">🇺🇸 (+1)</option><option value="+44">🇬🇧 (+44)</option></select><input className="cd-input" value={form.procurementPhoneNumber} onChange={(e) => setField('procurementPhoneNumber', e.target.value)} placeholder="Enter Procurement Phone Number" disabled={isProcDisabled} /><input className="cd-input cd-input--ext" value={form.procurementPhoneExt} onChange={(e) => setField('procurementPhoneExt', e.target.value)} placeholder="Ext" disabled={isProcDisabled} aria-label="Procurement phone extension" /></div></label>
+              <label className="cd-field cd-field--span2"><span className="cd-label">Procurement Phone Number</span><div className="cd-phone-row"><CountryCodePicker valueIso2={form.procurementPhoneCountryIso2} ariaLabel="Procurement phone country code" disabled={isProcDisabled} onChange={(c) => { setField('procurementPhoneCountryIso2', c.iso2); setField('procurementPhoneCode', c.dialCode) }} /><input className="cd-input" value={form.procurementPhoneNumber} onChange={(e) => setField('procurementPhoneNumber', e.target.value)} placeholder="Enter Procurement Phone Number" disabled={isProcDisabled} /><input className="cd-input cd-input--ext" value={form.procurementPhoneExt} onChange={(e) => setField('procurementPhoneExt', e.target.value)} placeholder="Ext" disabled={isProcDisabled} aria-label="Procurement phone extension" /></div></label>
             </div>
           </section>
           <section className="cd-section">
@@ -540,12 +672,12 @@ export default function CreateDistributor({ region, nextContactId, onCancel, onS
               <label className="cd-field"><span className="cd-label">AP First Name<span className="required-star">*</span></span><input className="cd-input" name="apFirstName" value={form.apFirstName} onChange={(e) => setField('apFirstName', e.target.value)} placeholder="Enter AP First Name" disabled={isApDisabled} />{errors.apFirstName && <span className="cd-error">{errors.apFirstName}</span>}</label>
               <label className="cd-field"><span className="cd-label">AP Last Name<span className="required-star">*</span></span><input className="cd-input" name="apLastName" value={form.apLastName} onChange={(e) => setField('apLastName', e.target.value)} placeholder="Enter AP Last Name" disabled={isApDisabled} />{errors.apLastName && <span className="cd-error">{errors.apLastName}</span>}</label>
               <label className="cd-field"><span className="cd-label">AP Email<span className="required-star">*</span></span><input className="cd-input" name="apEmail" type="email" value={form.apEmail} onChange={(e) => setField('apEmail', e.target.value)} placeholder="Enter AP Email" disabled={isApDisabled} />{errors.apEmail && <span className="cd-error">{errors.apEmail}</span>}</label>
-              <label className="cd-field cd-field--span2"><span className="cd-label">AP Phone Number</span><div className="cd-phone-row"><select className="cd-input cd-input--code" value={form.apPhoneCode} onChange={(e) => setField('apPhoneCode', e.target.value)} disabled={isApDisabled} aria-label="AP phone country code"><option value="+1">🇺🇸 (+1)</option><option value="+44">🇬🇧 (+44)</option></select><input className="cd-input" value={form.apPhoneNumber} onChange={(e) => setField('apPhoneNumber', e.target.value)} placeholder="Enter AP Phone Number" disabled={isApDisabled} /><input className="cd-input cd-input--ext" value={form.apPhoneExt} onChange={(e) => setField('apPhoneExt', e.target.value)} placeholder="Ext" disabled={isApDisabled} aria-label="AP phone extension" /></div></label>
+              <label className="cd-field cd-field--span2"><span className="cd-label">AP Phone Number</span><div className="cd-phone-row"><CountryCodePicker valueIso2={form.apPhoneCountryIso2} ariaLabel="AP phone country code" disabled={isApDisabled} onChange={(c) => { setField('apPhoneCountryIso2', c.iso2); setField('apPhoneCode', c.dialCode) }} /><input className="cd-input" value={form.apPhoneNumber} onChange={(e) => setField('apPhoneNumber', e.target.value)} placeholder="Enter AP Phone Number" disabled={isApDisabled} /><input className="cd-input cd-input--ext" value={form.apPhoneExt} onChange={(e) => setField('apPhoneExt', e.target.value)} placeholder="Ext" disabled={isApDisabled} aria-label="AP phone extension" /></div></label>
             </div>
           </section>
           <div className="cd-footer">
             <button type="button" className="cd-btn cd-btn--outline" onClick={onCancel}>Cancel</button>
-            <button type="button" className="cd-btn cd-btn--primary" onClick={handleSaveContinue}>Save & Continue</button>
+            <button type="button" className="cd-btn cd-btn--primary" onClick={handleSaveContinue} disabled={saving}>{saving ? 'Saving...' : 'Save & Continue'}</button>
           </div>
         </form>
       )}

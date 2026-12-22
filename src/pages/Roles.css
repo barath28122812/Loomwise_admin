@@ -1,0 +1,56 @@
+﻿.roles-page { display:grid; gap:24px; }
+.roles-header-card { background:#fff; border:1px solid #E5E7EB; border-radius:16px; padding:24px 28px; display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; }
+.roles-header-left { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+.roles-title { margin:0; font-size:40px; line-height:1.2; font-weight:700; color:#111827; }
+.roles-count { display:inline-flex; align-items:center; min-height:34px; padding:6px 16px; border-radius:999px; background:#FFEDD5; color:#C2410C; font-size:14px; font-weight:600; }
+.roles-header-right { display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+.roles-refresh { width:44px; height:44px; border:none; background:transparent; color:#F97316; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; padding:0; }
+.roles-refresh:hover { background:#FFF7ED; color:#EA580C; }
+.roles-primary-btn { height:56px; padding:0 30px; border:1px solid #F97316; border-radius:999px; background:#F97316; color:#fff; font-size:18px; font-weight:600; font-family:var(--font-sans); display:inline-flex; align-items:center; gap:10px; cursor:pointer; }
+.roles-primary-btn:hover { background:#EA580C; border-color:#EA580C; }
+
+.roles-table .rt-search { width:670px; max-width:100%; flex:0 1 670px; }
+.roles-table .rt-search__input { height:52px; border-radius:12px; font-size:16px; }
+.roles-table .rt-th { background:#F3F4F6; color:#374151; font-weight:600; font-size:14px; }
+.roles-table .rt-td, .roles-table .rt-row { height:72px; }
+.roles-table .rt-td { font-size:15px; color:#111827; }
+.roles-table .rt-table-wrap { scrollbar-width:thin; scrollbar-color:#D1D5DB #F3F4F6; }
+.roles-table .rt-table-wrap::-webkit-scrollbar { height:8px; }
+.roles-table .rt-table-wrap::-webkit-scrollbar-track { background:#F3F4F6; border-radius:999px; }
+.roles-table .rt-table-wrap::-webkit-scrollbar-thumb { background:#D1D5DB; border-radius:999px; }
+
+.roles-updated { display:block; color:#6B7280; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.roles-status { display:inline-flex; align-items:center; justify-content:center; min-height:32px; padding:5px 14px; border-radius:999px; font-size:13px; font-weight:600; white-space:nowrap; }
+.roles-status--active { background:#DCFCE7; color:#15803D; }
+.roles-status--inactive { background:#F3F4F6; color:#6B7280; }
+
+.roles-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:28px 16px; color:#9CA3AF; }
+.roles-empty__icon { display:inline-flex; color:#9CA3AF; }
+.roles-empty__text { font-size:14px; font-weight:500; color:#6B7280; }
+
+/* Filter modal */
+.cf-modal.roles-filter-modal { overflow:visible; border-radius:16px; }
+.cf-modal.roles-filter-modal .cf-modal__header { padding:36px 36px 0 36px; }
+.cf-modal.roles-filter-modal .cf-modal__title { font-size:32px; font-weight:700; }
+.cf-modal.roles-filter-modal .cf-modal__body { padding:24px 36px 0 36px; overflow:visible; max-height:none; }
+.cf-modal.roles-filter-modal .cf-modal__footer.roles-filter-footer { padding:24px 36px 36px 36px; gap:36px; }
+.roles-filter-btn { min-width:180px; min-height:52px; font-size:18px; }
+.roles-filter-field { min-width:0; }
+.roles-status-dd .lw-dropdown__trigger { min-height:64px; height:64px; border-radius:12px; justify-content:center; text-align:center; padding-left:44px; padding-right:44px; position:relative; }
+.roles-status-dd .lw-dropdown__trigger span:first-child { flex:1; text-align:center; }
+.roles-status-dd .lw-dropdown__chevron { position:absolute; right:18px; top:50%; transform:translateY(-50%); }
+.roles-status-dd .lw-dropdown__trigger--open { border-color:#F97316; box-shadow:0 0 0 3px rgba(249,115,22,0.10); }
+.roles-status-dd-menu { border-radius:16px; }
+.roles-status-dd-menu .lw-dropdown-menu__options { max-height:320px; }
+.roles-status-dd-menu .lw-dropdown-menu__option { justify-content:center; text-align:center; }
+.roles-status-dd-menu .lw-dropdown-menu__option:hover,
+.roles-status-dd-menu .lw-dropdown-menu__option--selected { background:#FFEDD5; color:#C2410C; }
+
+@media (max-width: 768px) {
+  .roles-title { font-size:32px; }
+  .roles-table .rt-search { width:100%; flex-basis:100%; }
+  .cf-modal.roles-filter-modal .cf-modal__header { padding:24px 20px 0 20px; }
+  .cf-modal.roles-filter-modal .cf-modal__body { padding:20px 20px 0 20px; }
+  .cf-modal.roles-filter-modal .cf-modal__footer.roles-filter-footer { padding:20px; gap:16px; }
+  .roles-filter-btn { min-width:0; flex:1; }
+}

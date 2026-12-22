@@ -3,6 +3,7 @@ import './FilterModal.css';
 
 export default function FilterModal({
   title = 'Filter',
+  subtitle,
   onClose,
   onReset,
   onApply,
@@ -29,7 +30,10 @@ export default function FilterModal({
     <div className="cf-overlay" role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.(); }}>
       <div className={`cf-modal${className ? ` ${className}` : ''}`} style={{ width: `min(${width}px, 100%)` }}>
         <div className="cf-modal__header">
-          <h2 className="cf-modal__title">{title}</h2>
+          <div className="cf-modal__heading">
+            <h2 className="cf-modal__title">{title}</h2>
+            {subtitle && <p className="cf-modal__subtitle">{subtitle}</p>}
+          </div>
           <button type="button" className="cf-modal__close" aria-label="Close" onClick={onClose}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18" />

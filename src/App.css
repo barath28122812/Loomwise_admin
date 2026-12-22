@@ -38,6 +38,10 @@
   cursor: pointer;
   color: var(--color-text);
   margin-right: 8px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .app-shell__topbar-host {
@@ -54,30 +58,40 @@
   display: none;
 }
 
-@media (max-width: 1024px) {
+/* Tablet: collapsed icon-only sidebar visible */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .app-shell__main,
+  .app-shell__main--sidebar-expanded {
+    margin-left: 120px; /* 16 + 88 + 16 */
+    padding: 16px 16px 0 0;
+    transition: none;
+  }
+  .app-shell__content { padding: 16px 0; }
+}
+
+/* Mobile: sidebar hidden, hamburger opens drawer */
+@media (max-width: 639px) {
   .app-shell__main,
   .app-shell__main--sidebar-expanded {
     margin-left: 0;
-    padding: 12px 16px 0 16px;
+    padding: 8px 12px 0 12px;
     transition: none;
   }
+  .app-shell__topbar-row { min-height: 64px; }
   .app-shell__mobile-menu-btn {
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
   }
-
   .app-shell__backdrop {
     display: block;
     position: fixed;
     inset: 0;
     border: none;
     background: rgba(15, 23, 42, 0.35);
-    z-index: 50;
+    z-index: 75;
     cursor: pointer;
   }
-
   .app-shell__content {
-    padding: 16px 0;
+    padding: 12px 0;
   }
 }
 

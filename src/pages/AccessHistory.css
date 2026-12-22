@@ -1,0 +1,57 @@
+﻿.ah-page { display:grid; gap:24px; }
+.ah-header-card { background:#fff; border:1px solid #E5E7EB; border-radius:16px; padding:24px 28px; display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; }
+.ah-header-left { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+.ah-title { margin:0; font-size:40px; line-height:1.2; font-weight:700; color:#111827; }
+.ah-count { display:inline-flex; align-items:center; min-height:34px; padding:6px 16px; border-radius:999px; background:#FFEDD5; color:#C2410C; font-size:14px; font-weight:600; }
+
+.ah-table .rt-search { width:670px; max-width:100%; flex:0 1 670px; }
+.ah-table .rt-search__input { height:52px; border-radius:12px; font-size:16px; }
+.ah-table .rt-th { background:#F3F4F6; color:#374151; font-weight:600; font-size:14px; }
+.ah-table .rt-td, .ah-table .rt-row { height:72px; }
+.ah-table .rt-td { font-size:15px; color:#111827; }
+.ah-table .rt-table-wrap { scrollbar-width: thin; scrollbar-color:#D1D5DB #F3F4F6; }
+.ah-table .rt-table-wrap::-webkit-scrollbar { height:8px; }
+.ah-table .rt-table-wrap::-webkit-scrollbar-track { background:#F3F4F6; border-radius:999px; }
+.ah-table .rt-table-wrap::-webkit-scrollbar-thumb { background:#D1D5DB; border-radius:999px; }
+
+.ah-session { display:block; font-weight:700; color:#111827; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ah-datetime { display:block; color:#6B7280; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+.ah-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:28px 16px; color:#9CA3AF; }
+.ah-empty__icon { display:inline-flex; color:#9CA3AF; }
+.ah-empty__text { font-size:14px; font-weight:500; color:#6B7280; }
+
+/* Filter modal */
+.cf-modal.ah-filter-modal { border-radius:16px; overflow:hidden; }
+.cf-modal.ah-filter-modal .cf-modal__header { padding:36px 36px 0 36px; }
+.cf-modal.ah-filter-modal .cf-modal__title { font-size:32px; font-weight:700; }
+.cf-modal.ah-filter-modal .cf-modal__body.ah-filter-body { padding:24px 36px 8px 36px; max-height:min(60vh, 560px); overflow-y:auto; scrollbar-width:thin; scrollbar-color:#D1D5DB #F3F4F6; }
+.cf-modal.ah-filter-modal .cf-modal__body.ah-filter-body::-webkit-scrollbar { width:8px; }
+.cf-modal.ah-filter-modal .cf-modal__body.ah-filter-body::-webkit-scrollbar-track { background:#F3F4F6; border-radius:999px; }
+.cf-modal.ah-filter-modal .cf-modal__body.ah-filter-body::-webkit-scrollbar-thumb { background:#D1D5DB; border-radius:999px; }
+.ah-filter-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:24px; }
+.ah-filter-field { min-width:0; }
+.ah-filter-footer { padding:24px 36px 36px 36px; gap:36px; }
+.ah-filter-btn { min-width:180px; min-height:52px; font-size:18px; }
+
+.ah-filter-dd .lw-dropdown__trigger { min-height:64px; height:64px; border-radius:12px; font-size:18px; }
+.ah-filter-dd .lw-dropdown__trigger--open { border-color:#F97316; box-shadow:0 0 0 3px rgba(249,115,22,0.10); }
+.ah-filter-dd--truncate .lw-dropdown__trigger span:first-child { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ah-filter-dd-menu { border-radius:12px; box-shadow:0 10px 24px rgba(15,23,42,0.12); }
+.ah-filter-dd-menu .lw-dropdown-menu__options { max-height:288px; } /* ~6 items visible */
+.ah-filter-dd-menu .lw-dropdown-menu__option:hover,
+.ah-filter-dd-menu .lw-dropdown-menu__option--selected { background:#FFEDD5; color:#C2410C; }
+
+/* DatePicker trigger styling to match fields */
+.ah-filter-dd.lw-date-picker .lw-date-picker__trigger { min-height:64px; height:64px; border-radius:12px; font-size:18px; }
+.ah-filter-dd.lw-date-picker .lw-date-picker__trigger--open { border-color:#F97316; box-shadow:0 0 0 3px rgba(249,115,22,0.10); }
+
+@media (max-width: 768px) {
+  .ah-title { font-size:32px; }
+  .ah-table .rt-search { width:100%; flex-basis:100%; }
+  .ah-filter-grid { grid-template-columns:1fr; }
+  .cf-modal.ah-filter-modal .cf-modal__header { padding:24px 20px 0 20px; }
+  .cf-modal.ah-filter-modal .cf-modal__body.ah-filter-body { padding:20px 20px 8px 20px; }
+  .ah-filter-footer { padding:20px; gap:16px; }
+  .ah-filter-btn { min-width:0; flex:1; }
+}

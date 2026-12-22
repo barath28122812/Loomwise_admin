@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { fetchLeads } from '../data/leadsStore';
 import RecordsTable from '../components/RecordsTable';
 import FilterModal from '../components/FilterModal';
@@ -18,6 +19,22 @@ const DATE_FIELDS = [
   { key: 'submittedOnTo', id: 'leads-submitted-to', label: 'Submitted on - To', type: 'to', range: 'submittedOn' },
   { key: 'updatedOnFrom', id: 'leads-updated-from', label: 'Updated on - From', type: 'from', range: 'updatedOn' },
   { key: 'updatedOnTo', id: 'leads-updated-to', label: 'Updated on - To', type: 'to', range: 'updatedOn' },
+];
+
+const STATUS_OPTIONS = [
+  { value: '', label: 'Select Status' },
+  { value: 'Completed', label: 'Completed' },
+  { value: 'new status - test', label: 'new status - test' },
+  { value: 'Inprogress Prod', label: 'Inprogress Prod' },
+  { value: 'Final', label: 'Final' },
+  { value: 'final - 1', label: 'final - 1' },
+  { value: 'final -3', label: 'final -3' },
+  { value: 'final -10', label: 'final -10' },
+  { value: 'final - 5', label: 'final - 5' },
+  { value: 'final -9', label: 'final -9' },
+  { value: 'final -19', label: 'final -19' },
+  { value: 'Inprogress', label: 'Inprogress' },
+  { value: 'new', label: 'new' },
 ];
 
 const EXPORT_FIELDS = [
@@ -67,6 +84,131 @@ function ChevronIcon() {
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <polyline points="6 9 12 15 18 9" />
     </svg>
+  );
+}
+
+function StatusCheckIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  );
+}
+
+function LeadsStatusDropdown({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState(null);
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  const selected = STATUS_OPTIONS.find((option) => option.value === value) || STATUS_OPTIONS[0];
+
+  const updatePosition = useCallback(() => {
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const availableHeight = window.innerHeight - rect.bottom - 16;
+    setPosition({
+      left: rect.left,
+      top: rect.bottom + 8,
+      width: rect.width,
+      maxHeight: Math.max(120, Math.min(360, availableHeight)),
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [open, updatePosition]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointerDown = (event) => {
+      if (triggerRef.current?.contains(event.target) || menuRef.current?.contains(event.target)) return;
+      setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [open]);
+
+  const handleKeyDown = (event) => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      setOpen(false);
+      triggerRef.current?.focus();
+      return;
+    }
+    if (event.key === 'ArrowDown' && !open) {
+      event.preventDefault();
+      setOpen(true);
+    }
+  };
+
+  const selectOption = (option) => {
+    onChange(option.value);
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  const menu = open && position && typeof document !== 'undefined' && createPortal(
+    <div
+      id="leads-status-listbox"
+      className="leads-status-menu"
+      ref={menuRef}
+      role="listbox"
+      aria-label="Status"
+      style={{
+        left: `${position.left}px`,
+        top: `${position.top}px`,
+        width: `${position.width}px`,
+        maxHeight: `${position.maxHeight}px`,
+      }}
+      onKeyDown={handleKeyDown}
+    >
+      {STATUS_OPTIONS.map((option) => {
+        const isSelected = option.value === value;
+        return (
+          <button
+            type="button"
+            role="option"
+            aria-selected={isSelected}
+            key={option.value || 'default'}
+            className={`leads-status-menu__option${isSelected ? ' leads-status-menu__option--selected' : ''}`}
+            onClick={() => selectOption(option)}
+          >
+            <span className="leads-status-menu__radio" aria-hidden="true">
+              {isSelected && <StatusCheckIcon />}
+            </span>
+            <span>{option.label}</span>
+          </button>
+        );
+      })}
+    </div>,
+    document.body,
+  );
+
+  return (
+    <div className="leads-status-dropdown">
+      <button
+        type="button"
+        id="leads-status"
+        ref={triggerRef}
+        className={`cf-input leads-status-trigger${open ? ' leads-status-trigger--open' : ''}${!value ? ' leads-status-trigger--placeholder' : ''}`}
+        aria-haspopup="listbox"
+        aria-controls="leads-status-listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((previous) => !previous)}
+        onKeyDown={handleKeyDown}
+      >
+        <span>{selected.label}</span>
+        <span className="cf-select-chevron leads-status-chevron"><ChevronIcon /></span>
+      </button>
+      {menu}
+    </div>
   );
 }
 
@@ -295,20 +437,10 @@ export default function Leads() {
           <div className="cf-grid">
             <div className="cf-field leads-filter-status">
               <label className="cf-label" htmlFor="leads-status">Status</label>
-              <div className="cf-select-wrap">
-                <select
-                  id="leads-status"
-                  className="cf-input cf-select"
-                  value={draftFilters.status}
-                  onChange={(event) => setDraftFilter('status', event.target.value)}
-                >
-                  <option value="">Select Status</option>
-                  {['New', 'Contacted', 'Qualified', 'Converted', 'Lost'].map((status) => (
-                    <option key={status} value={status}>{status}</option>
-                  ))}
-                </select>
-                <span className="cf-select-chevron"><ChevronIcon /></span>
-              </div>
+              <LeadsStatusDropdown
+                value={draftFilters.status}
+                onChange={(status) => setDraftFilter('status', status)}
+              />
             </div>
 
             {DATE_FIELDS.map((field) => {

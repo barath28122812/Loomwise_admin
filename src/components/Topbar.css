@@ -150,6 +150,12 @@
   z-index: 20;
 }
 
+.topbar__menu-mobile-meta { display: none; }
+.topbar__menu-mobile-name { font-size: 14px; font-weight: 600; color: #111827; }
+.topbar__menu-mobile-role { font-size: 12px; color: #6B7280; margin-top: 2px; }
+.topbar__menu-mobile-region { display: grid; gap: 6px; margin-top: 12px; font-size: 12px; color: #6B7280; }
+.topbar__region-select--menu { width: 100%; min-width: 0; }
+
 .topbar__menu-item {
   width: 100%;
   border: none;
@@ -169,4 +175,16 @@
   .topbar__brand-name { font-size: 32px; }
   .topbar__brand-logo { width: 40px; height: 40px; }
   .topbar__profile-text { display: none; }
+}
+
+@media (max-width: 639px) {
+  .topbar { min-height: 64px; gap: 8px; }
+  .topbar__brand-name { font-size: 28px; }
+  .topbar__brand-logo { width: 36px; height: 36px; }
+  .topbar__right { gap: 8px; }
+  .topbar__region { display: none; }
+  .topbar__profile { padding: 4px; border-radius: 999px; }
+  .topbar__avatar { width: 36px; height: 36px; }
+  .topbar__menu { min-width: 220px; }
+  .topbar__menu-mobile-meta { display: block; padding: 8px 10px 10px 10px; margin-bottom: 6px; border-bottom: 1px solid #E5E7EB; }
 }

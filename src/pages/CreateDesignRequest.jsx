@@ -1,24 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { getNextDesignRequestCode, saveDesignRequest } from '../data/designRequestsStore';
+import Dropdown from '../components/Dropdown';
+import Toast, { useToast } from '../components/Toast';
+import { GARMENT_CATEGORIES, GARMENTS, LOGO_PLACEMENTS } from '../data/garments';
+import { fetchNextDesignRequestCode, getNextDesignRequestCode, saveDesignRequest } from '../data/designRequestsStore';
+import { fetchCsExecutives, fetchDepartmentPocs, fetchDistributors, fetchProjectTypes } from '../data/designRequestOptions';
 import './CreateDesignRequest.css';
-
-const DISTRIBUTORS = [
-  { name: 'Acme Distributors', pocs: ['Sales - John Carter', 'Marketing - Lisa Ray', 'Operations - Mark Lee'] },
-  { name: 'Global Trade Co.', pocs: ['Sales - Priya Nair', 'Procurement - David Kim', 'Operations - Sara Khan'] },
-  { name: 'Summit Supplies', pocs: ['Sales - Alex Morgan', 'Finance - Emma Stone', 'Operations - Noah Hill'] },
-];
-
-const CS_EXECUTIVES = ['Aaludra', 'Neha Kapoor', 'Rohan Desai', 'Olivia Hart'];
-
-const PROJECT_TYPES = [
-  'Staff uniforms',
-  'Events',
-  'Promotions',
-  'Giveaways',
-  'Retail merchandise',
-  'Corporate gifting',
-];
 
 function formatRequestedOn(date) {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -40,7 +28,10 @@ function isValidUrl(value) {
 
 export default function CreateDesignRequest({ onBack, onSaved }) {
   const { user } = useAuth();
+  const { toast, showToast, hideToast } = useToast(3000);
   const requestedBy = useMemo(() => {
+    const savedName = user?.name || user?.fullName;
+    if (savedName) return savedName;
     const email = user?.email || '';
     if (!email) return 'User';
     const name = email.split('@')[0] || 'User';
@@ -48,7 +39,7 @@ export default function CreateDesignRequest({ onBack, onSaved }) {
   }, [user]);
 
   const [form, setForm] = useState({
-    requestedBy: '',
+    requestedBy,
     requestedOn: formatRequestedOn(new Date()),
     distributorName: '',
     contactDepartmentPoc: '',
@@ -61,15 +52,16 @@ export default function CreateDesignRequest({ onBack, onSaved }) {
     productsServicesOffered: '',
     estimatedOrderQuantity: '',
     additionalInfo: '',
-    projectTypes: [],
+    projectTypes: '',
     garmentStylePlacement: '',
+    garmentStyleId: '',
+    garmentStyle: '',
+    garmentImage: '',
+    logoPlacements: [],
+    noLogoPlacement: false,
     referenceDesignSelection: '',
     colorPreferences: '',
   });
-
-  useEffect(() => {
-    setForm((prev) => ({ ...prev, requestedBy }));
-  }, [requestedBy]);
 
   const [errors, setErrors] = useState({});
   const [logoFile, setLogoFile] = useState(null);
@@ -84,23 +76,79 @@ export default function CreateDesignRequest({ onBack, onSaved }) {
   const [productImagesKey, setProductImagesKey] = useState(0);
   const [referenceDesignKey, setReferenceDesignKey] = useState(0);
 
-  const [projectOpen, setProjectOpen] = useState(false);
   const [showGarmentModal, setShowGarmentModal] = useState(false);
+  const [garmentPickerStep, setGarmentPickerStep] = useState(1);
+  const [garmentCategory, setGarmentCategory] = useState(GARMENT_CATEGORIES[0].id);
+  const [draftGarmentId, setDraftGarmentId] = useState('');
+  const [draftLogoPlacements, setDraftLogoPlacements] = useState([]);
+  const [draftNoLogoPlacement, setDraftNoLogoPlacement] = useState(false);
   const [showReferenceModal, setShowReferenceModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [requestCodeLoading, setRequestCodeLoading] = useState(true);
+  const [initialLoadError, setInitialLoadError] = useState('');
+  const [distributorOptions, setDistributorOptions] = useState([]);
+  const [csExecutiveOptions, setCsExecutiveOptions] = useState([]);
+  const [projectTypeOptions, setProjectTypeOptions] = useState([]);
+  const [pocResult, setPocResult] = useState({ distributorId: '', options: [] });
 
-  const projectRef = useRef(null);
+  const selectedDistributor = distributorOptions.find((distributor) => distributor.id === form.distributorName);
+  const pocLoading = Boolean(form.distributorName) && pocResult.distributorId !== form.distributorName;
+  const pocOptions = pocLoading ? [] : pocResult.options;
+  const selectedGarment = GARMENTS.find((garment) => garment.id === form.garmentStyleId);
+  const draftGarment = GARMENTS.find((garment) => garment.id === draftGarmentId);
+  const visibleGarments = GARMENTS.filter((garment) => garment.category === garmentCategory);
 
   useEffect(() => {
-    const onDocDown = (e) => {
-      if (projectRef.current && !projectRef.current.contains(e.target)) setProjectOpen(false);
+    if (!showGarmentModal) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setShowGarmentModal(false);
     };
-    document.addEventListener('mousedown', onDocDown);
-    return () => document.removeEventListener('mousedown', onDocDown);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [showGarmentModal]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([fetchDistributors(), fetchCsExecutives(), fetchProjectTypes()])
+      .then(([distributors, executives, projectTypes]) => {
+        if (!active) return;
+        setDistributorOptions(distributors);
+        setCsExecutiveOptions(executives);
+        setProjectTypeOptions(projectTypes);
+      });
+    return () => { active = false; };
   }, []);
 
-  const selectedDistributor = DISTRIBUTORS.find((d) => d.name === form.distributorName);
-  const pocOptions = selectedDistributor ? selectedDistributor.pocs : [];
+  useEffect(() => {
+    if (!form.distributorName) return undefined;
+    let active = true;
+    fetchDepartmentPocs(form.distributorName).then((options) => {
+      if (active) setPocResult({ distributorId: form.distributorName, options });
+    });
+    return () => { active = false; };
+  }, [form.distributorName]);
+
+  useEffect(() => {
+    let active = true;
+    fetchNextDesignRequestCode()
+      .then((code) => {
+        if (active) {
+          setForm((prev) => ({ ...prev, designRequestCode: code }));
+        }
+      })
+      .catch((error) => {
+        console.error('Unable to load the next design request ID.', error);
+        if (active) {
+          setForm((prev) => ({ ...prev, designRequestCode: getNextDesignRequestCode() }));
+          setInitialLoadError("Couldn't load the next ID. Using the local sequence.");
+        }
+      })
+      .finally(() => {
+        if (active) setRequestCodeLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   const setField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -122,14 +170,39 @@ export default function CreateDesignRequest({ onBack, onSaved }) {
     });
   };
 
-  const toggleProjectType = (type) => {
-    setForm((prev) => {
-      const exists = prev.projectTypes.includes(type);
-      return {
-        ...prev,
-        projectTypes: exists ? prev.projectTypes.filter((t) => t !== type) : [...prev.projectTypes, type],
-      };
+  const openGarmentPicker = () => {
+    const existing = GARMENTS.find((garment) => garment.id === form.garmentStyleId);
+    setGarmentCategory(existing?.category || GARMENT_CATEGORIES[0].id);
+    setDraftGarmentId(existing?.id || '');
+    setDraftLogoPlacements(Array.isArray(form.logoPlacements) ? form.logoPlacements : []);
+    setDraftNoLogoPlacement(Boolean(form.noLogoPlacement));
+    setGarmentPickerStep(existing ? 2 : 1);
+    setShowGarmentModal(true);
+  };
+
+  const saveGarmentSelection = (close = false) => {
+    if (!draftGarment) return;
+    const placements = draftNoLogoPlacement ? [] : draftLogoPlacements;
+    const placementSummary = draftNoLogoPlacement
+      ? 'No Logo Placement'
+      : placements.map((id) => LOGO_PLACEMENTS.find((placement) => placement.id === id)?.name).filter(Boolean).join(', ');
+    const summary = `${draftGarment.name} \u2013 ${placementSummary}`;
+    setForm((previous) => ({
+      ...previous,
+      garmentStyleId: draftGarment.id,
+      garmentStyle: draftGarment.name,
+      garmentImage: draftGarment.image,
+      logoPlacements: placements,
+      noLogoPlacement: draftNoLogoPlacement,
+      garmentStylePlacement: summary,
+    }));
+    setErrors((previous) => {
+      if (!previous.garmentStylePlacement) return previous;
+      const next = { ...previous };
+      delete next.garmentStylePlacement;
+      return next;
     });
+    if (close) setShowGarmentModal(false);
   };
 
   const validateSingleFile = (file, allowed, maxMb) => {
@@ -208,12 +281,16 @@ export default function CreateDesignRequest({ onBack, onSaved }) {
     if (brandMsg) e.brandGuidelinesFile = brandMsg;
 
     const prodMsg = validateMultiFiles(productImageFiles, ['jpeg', 'jpg', 'pdf'], 20, 5);
-    if (prodMsg) e.productImageFiles = prodMsg;
+    if (productImageFiles.length === 0) e.productImageFiles = 'Required';
+    else if (prodMsg) e.productImageFiles = prodMsg;
 
     const refMsg = referenceDesignFile ? validateSingleFile(referenceDesignFile, ['png', 'jpeg', 'jpg', 'docx', 'pdf', 'svg', 'ai'], 20) : '';
-    if (refMsg) e.referenceDesignFile = refMsg;
+    if (!referenceDesignFile && !form.referenceDesignSelection) e.referenceDesignFile = 'Required';
+    else if (refMsg) e.referenceDesignFile = refMsg;
 
-    if (!form.garmentStylePlacement) e.garmentStylePlacement = 'Required';
+    if (!form.garmentStyleId || (!form.noLogoPlacement && form.logoPlacements.length === 0)) {
+      e.garmentStylePlacement = 'Required';
+    }
     if (!form.colorPreferences.trim()) e.colorPreferences = 'Required';
 
     return e;
@@ -232,13 +309,17 @@ export default function CreateDesignRequest({ onBack, onSaved }) {
 
     setSubmitting(true);
     try {
-      await saveDesignRequest({
+      const saved = await saveDesignRequest({
         designRequestId: form.designRequestCode,
         contactId: '',
         brandName: form.brandName.trim(),
-        distributorName: form.distributorName,
+        distributorName: selectedDistributor?.name || form.distributorName,
+        distributorId: selectedDistributor?.id || '',
+        distributorEmail: selectedDistributor?.email || '',
         requestedBy: form.requestedBy || requestedBy,
-        assignedTo: form.assignedCsExecutive,
+        assignedTo: csExecutiveOptions.find((option) => option.value === form.assignedCsExecutive)?.name || form.assignedCsExecutive,
+        assignedCsExecutiveEmail: form.assignedCsExecutive,
+        primaryContact: form.contactDepartmentPoc,
         status: 'New',
         createdAt: formatRequestedOn(new Date()),
         requestedOn: form.requestedOn,
@@ -251,6 +332,11 @@ export default function CreateDesignRequest({ onBack, onSaved }) {
         additionalInfo: form.additionalInfo.trim(),
         projectTypes: form.projectTypes,
         garmentStylePlacement: form.garmentStylePlacement,
+        garmentStyleId: form.garmentStyleId,
+        garmentStyle: form.garmentStyle,
+        garmentImage: form.garmentImage,
+        logoPlacements: form.logoPlacements,
+        noLogoPlacement: form.noLogoPlacement,
         referenceDesignSelection: form.referenceDesignSelection,
         colorPreferences: form.colorPreferences.trim(),
         logoFileName: logoFile?.name || '',
@@ -258,8 +344,20 @@ export default function CreateDesignRequest({ onBack, onSaved }) {
         brandGuidelinesFileName: brandGuidelinesFile?.name || '',
         productImageFileNames: productImageFiles.map((f) => f.name),
         referenceDesignFileName: referenceDesignFile?.name || '',
+      }, {
+        logoFile,
+        altLogoFiles,
+        brandGuidelinesFile,
+        productImageFiles,
+        referenceDesignFile,
       });
-      onSaved?.();
+      setSubmitted(true);
+      showToast({ type: 'success', message: 'Design request created' });
+      window.setTimeout(() => onSaved?.(saved), 1200);
+    } catch (error) {
+      setSubmitted(false);
+      console.error('Unable to create design request.', error);
+      showToast({ type: 'error', message: "Couldn't create design request." });
     } finally {
       setSubmitting(false);
     }
@@ -270,6 +368,7 @@ export default function CreateDesignRequest({ onBack, onSaved }) {
 
   return (
     <div className="cdr-page">
+      {initialLoadError && <p className="cdr-api-error" role="status">{initialLoadError}</p>}
       <section className="cdr-header-card">
         <nav className="cdr-breadcrumb" aria-label="Breadcrumb">
           <button type="button" className="cdr-breadcrumb__link" onClick={onBack}>Design Request</button>
@@ -300,36 +399,56 @@ export default function CreateDesignRequest({ onBack, onSaved }) {
             </div>
             <div className="cdr-field" data-error-key={errors.distributorName ? 'distributorName' : undefined}>
               <label className="cdr-label" htmlFor="distributorName">Distributor Name<span className="cdr-required">*</span></label>
-              <div className="cdr-select-wrap">
-                <select id="distributorName" className={inputClass('distributorName', 'cdr-select')} value={form.distributorName} onChange={(e) => handleDistributorChange(e.target.value)}>
-                  <option value="">Select Distributor</option>
-                  {DISTRIBUTORS.map((d) => <option key={d.name} value={d.name}>{d.name}</option>)}
-                </select>
-                <span className="cdr-select-chevron" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg></span>
-              </div>
+              <Dropdown
+                id="distributorName"
+                label="Distributor Name"
+                options={distributorOptions}
+                value={form.distributorName}
+                placeholder="Select Distributor"
+                emptyMessage="No options"
+                onChange={handleDistributorChange}
+                className={`cdr-dropdown${errors.distributorName ? ' cdr-dropdown--error' : ''}`}
+                menuClassName="cdr-dropdown-menu"
+                searchable
+                searchPlaceholder="Search..."
+                showRadio
+                checkInRadio
+                flipChevron
+                menuMaxHeight={320}
+              />
               {err('distributorName')}
             </div>
 
             <div className="cdr-field" data-error-key={errors.contactDepartmentPoc ? 'contactDepartmentPoc' : undefined}>
               <label className="cdr-label" htmlFor="contactDepartmentPoc">Contact Department POC<span className="cdr-required">*</span></label>
               <div className="cdr-select-wrap">
-                <select id="contactDepartmentPoc" className={inputClass('contactDepartmentPoc', 'cdr-select')} value={form.contactDepartmentPoc} onChange={(e) => setField('contactDepartmentPoc', e.target.value)} disabled={!form.distributorName}>
-                  <option value="">{form.distributorName ? 'Select Department POC' : 'Select Department POC'}</option>
-                  {pocOptions.map((p) => <option key={p} value={p}>{p}</option>)}
+                <select id="contactDepartmentPoc" className={inputClass('contactDepartmentPoc', 'cdr-select')} value={form.contactDepartmentPoc} onChange={(e) => setField('contactDepartmentPoc', e.target.value)} disabled={!form.distributorName || pocLoading}>
+                  <option value="">{!form.distributorName ? 'Select Distributor first' : pocLoading ? 'Loading...' : pocOptions.length ? 'Select Department POC' : 'No options'}</option>
+                  {pocOptions.map((poc) => <option key={poc.value} value={poc.value}>{poc.label}</option>)}
                 </select>
-                {form.distributorName && <span className="cdr-select-chevron" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg></span>}
+                {form.distributorName && !pocLoading && <span className="cdr-select-chevron" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg></span>}
               </div>
               {err('contactDepartmentPoc')}
             </div>
             <div className="cdr-field" data-error-key={errors.assignedCsExecutive ? 'assignedCsExecutive' : undefined}>
               <label className="cdr-label" htmlFor="assignedCsExecutive">Assigned CS Executive<span className="cdr-required">*</span></label>
-              <div className="cdr-select-wrap">
-                <select id="assignedCsExecutive" className={inputClass('assignedCsExecutive', 'cdr-select')} value={form.assignedCsExecutive} onChange={(e) => setField('assignedCsExecutive', e.target.value)}>
-                  <option value="">Select CS Executive</option>
-                  {CS_EXECUTIVES.map((n) => <option key={n} value={n}>{n}</option>)}
-                </select>
-                <span className="cdr-select-chevron" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg></span>
-              </div>
+              <Dropdown
+                id="assignedCsExecutive"
+                label="Assigned CS Executive"
+                options={csExecutiveOptions}
+                value={form.assignedCsExecutive}
+                placeholder="Select CS Executive"
+                emptyMessage="No options"
+                onChange={(value) => setField('assignedCsExecutive', value)}
+                className={`cdr-dropdown${errors.assignedCsExecutive ? ' cdr-dropdown--error' : ''}`}
+                menuClassName="cdr-dropdown-menu"
+                searchable
+                searchPlaceholder="Search..."
+                showRadio
+                checkInRadio
+                flipChevron
+                menuMaxHeight={320}
+              />
               {err('assignedCsExecutive')}
             </div>
             <div className="cdr-field" />
@@ -376,25 +495,24 @@ export default function CreateDesignRequest({ onBack, onSaved }) {
             </div>
 
             <div className="cdr-field cdr-field--span2">
-              <span className="cdr-label">What Project(s) Are You Working On?</span>
-              <div className="cdr-multiselect" ref={projectRef}>
-                <button type="button" className="cdr-multiselect__control" onClick={() => setProjectOpen((v) => !v)} aria-haspopup="listbox" aria-expanded={projectOpen}>
-                  <span className={`cdr-multiselect__value${form.projectTypes.length === 0 ? ' cdr-multiselect__value--placeholder' : ''}`}>
-                    {form.projectTypes.length === 0 ? 'Select the type of projects' : form.projectTypes.join(', ')}
-                  </span>
-                  <span className="cdr-select-chevron cdr-select-chevron--static" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg></span>
-                </button>
-                {projectOpen && (
-                  <div className="cdr-multiselect__menu" role="listbox" aria-multiselectable="true">
-                    {PROJECT_TYPES.map((type) => (
-                      <label key={type} className="cdr-multiselect__option">
-                        <input type="checkbox" checked={form.projectTypes.includes(type)} onChange={() => toggleProjectType(type)} />
-                        <span>{type}</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <label className="cdr-label" htmlFor="projectTypes">What Project(s) Are You Working On?</label>
+              <Dropdown
+                id="projectTypes"
+                label="What Project(s) Are You Working On?"
+                options={projectTypeOptions}
+                value={form.projectTypes}
+                placeholder="Select the type of projects"
+                emptyMessage="No options"
+                onChange={(value) => setField('projectTypes', value)}
+                className="cdr-dropdown"
+                menuClassName="cdr-dropdown-menu"
+                searchable
+                searchPlaceholder="Search..."
+                showRadio
+                checkInRadio
+                flipChevron
+                menuMaxHeight={320}
+              />
             </div>
           </div>
         </div>
@@ -442,7 +560,7 @@ export default function CreateDesignRequest({ onBack, onSaved }) {
             </div>
 
             <div className="cdr-field" data-error-key={errors.productImageFiles ? 'productImageFiles' : undefined}>
-              <label className="cdr-label">Upload Product Images</label>
+              <label className="cdr-label">Upload Product Images<span className="cdr-required">*</span></label>
               <div className={`cdr-file-box${errors.productImageFiles ? ' cdr-file-box--error' : ''}`}>
                 <span className="cdr-file-box__icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
                 <span className="cdr-file-box__text">Upload product images (JPEG, JPG, PDF)</span>
@@ -461,7 +579,8 @@ export default function CreateDesignRequest({ onBack, onSaved }) {
           <div className="cdr-grid">
             <div className="cdr-field" data-error-key={errors.garmentStylePlacement ? 'garmentStylePlacement' : undefined}>
               <label className="cdr-label">Select Garment Style and Logo Placement<span className="cdr-required">*</span></label>
-              <button type="button" className={`cdr-picker-btn cdr-picker-btn--primary${errors.garmentStylePlacement ? ' cdr-picker-btn--error' : ''}`} onClick={() => setShowGarmentModal(true)}>
+              <button type="button" className={`cdr-picker-btn cdr-picker-btn--primary${errors.garmentStylePlacement ? ' cdr-picker-btn--error' : ''}`} onClick={openGarmentPicker}>
+                {selectedGarment && <img className="cdr-garment-selection__thumb" src={selectedGarment.image} alt="" />}
                 <span className="cdr-picker-btn__text">{form.garmentStylePlacement || 'Select Garment Style and Logo Placement'}</span>
                 <span className="cdr-picker-btn__chevron" aria-hidden="true">&gt;</span>
               </button>
@@ -477,7 +596,7 @@ export default function CreateDesignRequest({ onBack, onSaved }) {
             </div>
 
             <div className="cdr-field" data-error-key={errors.referenceDesignFile ? 'referenceDesignFile' : undefined}>
-              <label className="cdr-label">Reference Design</label>
+              <label className="cdr-label">Reference Design<span className="cdr-required">*</span></label>
               <div className={`cdr-file-box${errors.referenceDesignFile ? ' cdr-file-box--error' : ''}`}>
                 <span className="cdr-file-box__icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
                 <span className={`cdr-file-box__text${referenceDesignFile ? ' cdr-file-box__text--value' : ''}`}>{referenceDesignFile ? referenceDesignFile.name : 'Choose reference design file (PNG, JPEG, JPG, DOCX, PDF, SVG, AI)'}</span>
@@ -498,26 +617,164 @@ export default function CreateDesignRequest({ onBack, onSaved }) {
         </div>
 
         <div className="cdr-footer">
-          <button type="submit" className="cdr-btn cdr-btn--primary" disabled={submitting}>Create</button>
+          <button type="submit" className="cdr-btn cdr-btn--primary" disabled={submitting || submitted || requestCodeLoading}>
+            {requestCodeLoading ? 'Loading...' : submitting ? 'Creating...' : 'Create'}
+          </button>
           <button type="button" className="cdr-btn cdr-btn--outline" onClick={onBack}>Cancel</button>
         </div>
       </form>
 
-      {showGarmentModal && (
-        <div className="cdr-modal-overlay" role="dialog" aria-modal="true" aria-label="Select Garment Style and Logo Placement" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowGarmentModal(false); }}>
-          <div className="cdr-modal">
-            <div className="cdr-modal__header">
-              <h2 className="cdr-modal__title">Select Garment Style and Logo Placement</h2>
+      {showGarmentModal && createPortal(
+        <div
+          className="cdr-garment-overlay"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setShowGarmentModal(false);
+          }}
+        >
+          <section className="cdr-garment-modal" role="dialog" aria-modal="true" aria-labelledby="cdr-garment-title">
+            <header className="cdr-garment-modal__header">
+              <h2 id="cdr-garment-title">Select Garment Style and Logo Placement</h2>
               <button type="button" className="cdr-modal__close" aria-label="Close" onClick={() => setShowGarmentModal(false)}>×</button>
+            </header>
+
+            <div className="cdr-garment-modal__tabs" role="tablist" aria-label="Garment categories">
+              {GARMENT_CATEGORIES.map((category) => (
+                <button
+                  type="button"
+                  key={category.id}
+                  role="tab"
+                  aria-selected={garmentCategory === category.id}
+                  className={`cdr-garment-tab${garmentCategory === category.id ? ' cdr-garment-tab--active' : ''}`}
+                  onClick={() => {
+                    if (garmentCategory === category.id) return;
+                    setGarmentCategory(category.id);
+                    setDraftGarmentId('');
+                    setDraftLogoPlacements([]);
+                    setDraftNoLogoPlacement(false);
+                    setGarmentPickerStep(1);
+                  }}
+                >
+                  {category.label}
+                </button>
+              ))}
             </div>
-            <div className="cdr-modal__body">
-              <p className="cdr-modal__placeholder">Coming soon</p>
+
+            {garmentPickerStep === 2 && draftGarment && (
+              <div className="cdr-garment-breadcrumb">
+                <strong>{draftGarment.name}</strong>
+                <span aria-hidden="true">›</span>
+                <span>Logo Placement</span>
+                <span className="cdr-garment-count">{draftLogoPlacements.length} Placement{draftLogoPlacements.length === 1 ? '' : 's'} Selected</span>
+              </div>
+            )}
+
+            <div className="cdr-garment-modal__body">
+              {garmentPickerStep === 1 ? (
+                <div className="cdr-garment-grid">
+                  {visibleGarments.map((garment) => (
+                    <button
+                      type="button"
+                      key={garment.id}
+                      className={`cdr-garment-card${draftGarmentId === garment.id ? ' cdr-garment-card--selected' : ''}`}
+                      aria-pressed={draftGarmentId === garment.id}
+                      onClick={() => {
+                        if (draftGarmentId !== garment.id) {
+                          setDraftLogoPlacements([]);
+                          setDraftNoLogoPlacement(false);
+                        }
+                        setDraftGarmentId(garment.id);
+                      }}
+                    >
+                      <span className="cdr-garment-card__image-wrap">
+                        <img src={garment.image} alt={garment.name} />
+                        {draftGarmentId === garment.id && <span className="cdr-garment-card__selected-mark" aria-hidden="true">✓</span>}
+                      </span>
+                      <span className="cdr-garment-card__name">{garment.name}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  <div className={`cdr-placement-grid${draftNoLogoPlacement ? ' cdr-placement-grid--disabled' : ''}`}>
+                    {LOGO_PLACEMENTS.map((placement) => (
+                      <label
+                        key={placement.id}
+                        className={`cdr-placement-card${draftLogoPlacements.includes(placement.id) ? ' cdr-placement-card--selected' : ''}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={draftLogoPlacements.includes(placement.id)}
+                          disabled={draftNoLogoPlacement}
+                          onChange={() => {
+                            setDraftLogoPlacements((previous) => previous.includes(placement.id)
+                              ? previous.filter((id) => id !== placement.id)
+                              : [...previous, placement.id]);
+                          }}
+                        />
+                        <span className="cdr-placement-card__visual">
+                          <img src={draftGarment.image} alt="" />
+                          <span
+                            className="cdr-placement-card__marker"
+                            style={{ left: `${placement.x}%`, top: `${placement.y}%` }}
+                            aria-hidden="true"
+                          />
+                        </span>
+                        <span className="cdr-placement-card__name">{placement.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <label className="cdr-no-logo">
+                    <input
+                      type="checkbox"
+                      checked={draftNoLogoPlacement}
+                      onChange={(event) => {
+                        const checked = event.target.checked;
+                        setDraftNoLogoPlacement(checked);
+                        if (checked) setDraftLogoPlacements([]);
+                      }}
+                    />
+                    <span>If you do not require any logo placement, please select &apos;No Logo Placement&apos;</span>
+                  </label>
+                </>
+              )}
             </div>
-            <div className="cdr-modal__footer">
-              <button type="button" className="cdr-btn cdr-btn--primary" onClick={() => { if (!form.garmentStylePlacement) setField('garmentStylePlacement', 'Selected'); setShowGarmentModal(false); }}>Done</button>
-            </div>
-          </div>
-        </div>
+
+            <footer className="cdr-garment-modal__footer">
+              {garmentPickerStep === 1 ? (
+                <button
+                  type="button"
+                  className="cdr-btn cdr-btn--primary"
+                  disabled={!draftGarment}
+                  onClick={() => setGarmentPickerStep(2)}
+                >
+                  Confirm &amp; Proceed
+                </button>
+              ) : (
+                <>
+                  <button type="button" className="cdr-btn cdr-btn--back" onClick={() => setGarmentPickerStep(1)}>Back</button>
+                  <button
+                    type="button"
+                    className="cdr-btn cdr-btn--outline"
+                    disabled={!draftNoLogoPlacement && draftLogoPlacements.length === 0}
+                    onClick={() => saveGarmentSelection()}
+                  >
+                    Save Selection
+                  </button>
+                  <button
+                    type="button"
+                    className="cdr-btn cdr-btn--primary"
+                    disabled={!draftNoLogoPlacement && draftLogoPlacements.length === 0}
+                    onClick={() => saveGarmentSelection(true)}
+                  >
+                    Confirm &amp; Proceed
+                  </button>
+                </>
+              )}
+            </footer>
+          </section>
+        </div>,
+        document.body,
       )}
 
       {showReferenceModal && (
@@ -536,6 +793,7 @@ export default function CreateDesignRequest({ onBack, onSaved }) {
           </div>
         </div>
       )}
+      <Toast toast={toast} onClose={hideToast} />
     </div>
   );
 }

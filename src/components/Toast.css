@@ -66,3 +66,5 @@
   flex: 0 0 auto;
 }
 .lw-toast__close:hover { background: rgba(17, 24, 39, 0.06); color: #374151; }
+
+.lw-toast__action { border:none; background:transparent; color:inherit; font:inherit; font-weight:700; text-decoration:underline; cursor:pointer; padding:0; margin-left:8px; }

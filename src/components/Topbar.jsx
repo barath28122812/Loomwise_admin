@@ -10,7 +10,7 @@ export default function Topbar({ region = 'UK', onRegionChange, onLogoClick, onS
       <div className="topbar__left">
         <a
           className="topbar__brand"
-          href="/contacts"
+          href="/dashboard"
           onClick={(e) => {
             e.preventDefault()
             onLogoClick?.()
@@ -56,6 +56,22 @@ export default function Topbar({ region = 'UK', onRegionChange, onLogoClick, onS
           </button>
           {menuOpen && (
             <div className="topbar__menu" role="menu">
+              <div className="topbar__menu-mobile-meta">
+                <div className="topbar__menu-mobile-name">Alex Morgan</div>
+                <div className="topbar__menu-mobile-role">Administrator</div>
+                <label className="topbar__menu-mobile-region">
+                  <span>Region</span>
+                  <select
+                    className="topbar__region-select topbar__region-select--menu"
+                    value={region}
+                    onChange={(e) => onRegionChange?.(e.target.value)}
+                    aria-label="Region selector"
+                  >
+                    <option value="UK">UK</option>
+                    <option value="EUR">EUR</option>
+                  </select>
+                </label>
+              </div>
               <button role="menuitem" className="topbar__menu-item" type="button">Profile</button>
               <button
                 role="menuitem"

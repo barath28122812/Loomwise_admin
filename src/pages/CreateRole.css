@@ -1,0 +1,65 @@
+﻿.crole-page { display:grid; gap:24px; }
+.crole-header-card { background:#fff; border:1px solid #E5E7EB; border-radius:16px; padding:24px 28px; }
+.crole-breadcrumb { display:flex; align-items:center; gap:10px; font-size:32px; line-height:1.2; flex-wrap:wrap; }
+.crole-breadcrumb__link { border:none; background:transparent; padding:0; margin:0; font:inherit; font-weight:700; color:#111827; cursor:pointer; }
+.crole-breadcrumb__link:hover { color:#374151; }
+.crole-breadcrumb__sep { color:#9CA3AF; display:inline-flex; align-items:center; }
+.crole-breadcrumb__current { color:#6B7280; font-weight:500; }
+
+.crole-card { background:#fff; border:1px solid #E5E7EB; border-radius:16px; padding:28px; }
+.crole-section-title { margin:0 0 24px 0; font-size:24px; font-weight:700; color:#111827; }
+.crole-field { min-width:0; }
+.crole-field--half { max-width:520px; }
+.crole-label { display:block; margin-bottom:10px; font-size:20px; font-weight:500; color:#1F2937; line-height:1.4; }
+.crole-req { color:#EF4444; margin-left:2px; }
+.crole-input { width:100%; min-height:64px; box-sizing:border-box; padding:12px 20px; font-size:18px; font-family:var(--font-sans); color:#111827; background:#fff; border:1px solid #D1D5DB; border-radius:12px; outline:none; }
+.crole-input::placeholder { color:#9CA3AF; }
+.crole-input:focus { border:2px solid #F97316; padding:11px 19px; box-shadow:0 0 0 3px rgba(249,115,22,0.10); }
+.crole-input--err { border-color:#EF4444; }
+.crole-error { margin:8px 0 0 0; font-size:13px; color:#EF4444; line-height:1.4; }
+
+/* Modules list */
+.crole-modules { border-top:1px solid #E5E7EB; }
+.crole-module { border-bottom:1px solid #E5E7EB; }
+.crole-module__row {
+  min-height:72px; display:flex; align-items:center; justify-content:space-between; gap:16px;
+  padding:0 8px 0 4px; cursor:pointer; background:#fff;
+}
+.crole-module__row:hover { background:#F9FAFB; }
+.crole-module__left { display:flex; align-items:center; gap:18px; min-width:0; }
+.crole-module__name { font-size:20px; color:#374151; line-height:1.4; }
+.crole-module__chevron { width:40px; height:40px; border:none; background:transparent; color:#6B7280; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; padding:0; flex:0 0 auto; }
+.crole-module__chevron:hover { background:#F3F4F6; color:#374151; }
+
+.crole-module__perms { padding:8px 0 24px 64px; display:flex; align-items:center; gap:36px; flex-wrap:wrap; }
+.crole-perm { display:inline-flex; align-items:center; gap:12px; cursor:pointer; color:#374151; font-size:16px; }
+.crole-perm__label { line-height:1.4; }
+
+/* Checkbox */
+.crole-check { position:relative; display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; flex:0 0 auto; cursor:pointer; }
+.crole-check input { position:absolute; inset:0; opacity:0; cursor:pointer; margin:0; }
+.crole-check__box {
+  width:22px; height:22px; border:1.5px solid #D1D5DB; border-radius:4px; background:#fff; color:#fff;
+  display:inline-flex; align-items:center; justify-content:center; transition:all 0.12s ease; box-sizing:border-box;
+}
+.crole-check:hover .crole-check__box { border-color:#F97316; }
+.crole-check input:focus-visible + .crole-check__box { outline:2px solid #F97316; outline-offset:2px; }
+.crole-check__box--checked { background:#F97316; border-color:#F97316; }
+.crole-check__box--indeterminate { background:#F97316; border-color:#F97316; }
+.crole-check__dash { width:10px; height:2px; background:#fff; border-radius:2px; display:block; }
+
+/* Footer */
+.crole-footer { margin-top:24px; padding-top:24px; border-top:1px solid #E5E7EB; display:flex; align-items:center; gap:28px; }
+.crole-create-btn { min-width:160px; height:56px; padding:0 34px; border-radius:999px; border:1px solid #F97316; background:#F97316; color:#fff; font-size:18px; font-weight:600; font-family:var(--font-sans); cursor:pointer; }
+.crole-create-btn:hover:not(:disabled) { background:#EA580C; border-color:#EA580C; }
+.crole-create-btn--disabled, .crole-create-btn:disabled { background:#FDBA74; border-color:#FDBA74; color:#fff; cursor:not-allowed; }
+.crole-cancel-btn { border:none; background:transparent; color:#F97316; font-size:20px; font-weight:600; font-family:var(--font-sans); cursor:pointer; padding:8px 4px; }
+.crole-cancel-btn:hover { color:#EA580C; text-decoration:underline; }
+
+@media (max-width: 768px) {
+  .crole-card { padding:20px; }
+  .crole-breadcrumb { font-size:24px; }
+  .crole-field--half { max-width:none; }
+  .crole-module__perms { padding-left:44px; gap:20px; }
+  .crole-footer { flex-wrap:wrap; }
+}

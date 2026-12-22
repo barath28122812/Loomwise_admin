@@ -1,17 +1,36 @@
-import { useEffect, useState } from 'react';
-import { fetchDesignRequests } from '../data/designRequestsStore';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import FilterModal from '../components/FilterModal';
 import RecordsTable from '../components/RecordsTable';
+import { fetchDesignRequestsFromApi } from '../data/designRequestsStore';
 import './DesignRequests.css';
 
 const COLUMNS = [
-  { key: 'designRequestId', label: 'Design Request Id', width: 180 },
+  {
+    key: 'designRequestId',
+    label: 'Design Request Id',
+    width: 180,
+    render: (row) => <strong className="dr-request-id" title={row.designRequestId || '-'}>{row.designRequestId || '-'}</strong>,
+  },
   { key: 'contactId', label: 'Contact Id', width: 140 },
   { key: 'brandName', label: 'Brand Name', width: 180 },
   { key: 'distributorName', label: 'Distributor Name', width: 200 },
   { key: 'requestedBy', label: 'Requested by', width: 180 },
-  { key: 'assignedTo', label: 'Assigned To', width: 180 },
-  { key: 'status', label: 'Status', width: 140 },
-  { key: 'createdAt', label: 'Created At', width: 180 },
+  {
+    key: 'assignedTo',
+    label: 'Assigned CS Executive',
+    width: 200,
+    getSearchValue: (row) => `${row.assignedTo || ''} ${row.assignedCsExecutiveEmail || ''}`,
+  },
+  {
+    key: 'primaryContact',
+    label: 'Primary Contact',
+    width: 200,
+    getSearchValue: (row) => row.primaryContact || row.contactDepartmentPoc || '',
+    render: (row) => {
+      const value = row.primaryContact || row.contactDepartmentPoc || '';
+      return <span className="rt-cell-text" title={value}>{value || '-'}</span>;
+    },
+  },
 ];
 
 function DetailField({ label, value }) {
@@ -23,34 +42,60 @@ function DetailField({ label, value }) {
   );
 }
 
-export default function DesignRequests({ onNewDesignRequest }) {
+export default function DesignRequests({ onNewDesignRequest, onViewRequest }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [showFilter, setShowFilter] = useState(false);
+  const [draftStatus, setDraftStatus] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
 
-  const loadRows = async () => {
+  const loadRows = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
-      const data = await fetchDesignRequests();
-      setRows(Array.isArray(data) ? data : []);
+      const data = await fetchDesignRequestsFromApi();
+      setRows(data);
+    } catch (error) {
+      console.error('Unable to load design requests.', error);
+      setRows([]);
+      setLoadError("Couldn't load data.");
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    loadRows();
   }, []);
 
-  const handleDelete = (row) => {
-    setRows((prev) => prev.filter((r) => r.designRequestId !== row.designRequestId));
-  };
+  useEffect(() => {
+    let active = true;
+    fetchDesignRequestsFromApi()
+      .then((data) => {
+        if (active) setRows(data);
+      })
+      .catch((error) => {
+        console.error('Unable to load design requests.', error);
+        if (active) {
+          setRows([]);
+          setLoadError("Couldn't load data.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
-  const handleView = (row) => {
-    window.alert(`Design Request: ${row.designRequestId || ''}`);
-  };
+  const statuses = useMemo(
+    () => [...new Set(rows.map((row) => row.status).filter(Boolean))].sort(),
+    [rows],
+  );
+  const visibleRows = useMemo(
+    () => statusFilter ? rows.filter((row) => row.status === statusFilter) : rows,
+    [rows, statusFilter],
+  );
 
-  const handleEdit = (row) => {
-    window.alert(`Edit Design Request: ${row.designRequestId || ''}`);
+  const openView = (row) => {
+    const id = row._id || row.id || row.designRequestId;
+    if (id) onViewRequest?.(id);
   };
 
   return (
@@ -61,7 +106,7 @@ export default function DesignRequests({ onNewDesignRequest }) {
           <span className="dr-header-card__badge">{rows.length} Records</span>
         </div>
         <div className="dr-header-card__right">
-          <button type="button" className="dr-refresh-btn" aria-label="Refresh design requests" onClick={loadRows} title="Refresh">
+          <button type="button" className="dr-refresh-btn" aria-label="Refresh design requests" onClick={loadRows} title="Refresh" disabled={loading}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <polyline points="23 4 23 10 17 10" />
               <polyline points="1 20 1 14 7 14" />
@@ -78,18 +123,31 @@ export default function DesignRequests({ onNewDesignRequest }) {
       <RecordsTable
         className="dr-table"
         columns={COLUMNS}
-        rows={rows}
-        rowKey="designRequestId"
+        rows={visibleRows}
+        rowKey={(row) => row._id || row.id || row.designRequestId}
         loading={loading}
         searchPlaceholder="Search"
         searchAriaLabel="Search design requests"
         emptyMessage="No design requests yet"
+        emptyContent={loadError ? (
+          <div className="dr-load-error" role="status">
+            <span>No design requests yet. {loadError}</span>
+            <button type="button" onClick={loadRows} disabled={loading}>Retry</button>
+          </div>
+        ) : null}
         loadingMessage="Loading design requests..."
-        showFilter={true}
+        showFilter
+        onFilterClick={() => {
+          setDraftStatus(statusFilter);
+          setShowFilter(true);
+        }}
+        filterActive={Boolean(statusFilter)}
         showExport={false}
         defaultSortKey="designRequestId"
         defaultSortDir="desc"
-        expandable={true}
+        expandable
+        portalRowActions
+        minWidth={1320}
         renderExpandedRow={(row) => (
           <div className="dr-detail">
             <DetailField label="Design Request Id" value={row.designRequestId} />
@@ -97,17 +155,41 @@ export default function DesignRequests({ onNewDesignRequest }) {
             <DetailField label="Brand Name" value={row.brandName} />
             <DetailField label="Distributor Name" value={row.distributorName} />
             <DetailField label="Requested by" value={row.requestedBy} />
-            <DetailField label="Assigned To" value={row.assignedTo} />
+            <DetailField label="Assigned CS Executive" value={row.assignedTo} />
+            <DetailField label="Primary Contact" value={row.primaryContact || row.contactDepartmentPoc} />
             <DetailField label="Status" value={row.status} />
-            <DetailField label="Created At" value={row.createdAt} />
+            <DetailField label="Requested On" value={row.requestedOn} />
+            <DetailField label="Official Website" value={row.officialWebsiteLink} />
+            <DetailField label="Industry" value={row.industry} />
+            <DetailField label="Project Type" value={row.projectTypes} />
           </div>
         )}
-        getRowActions={(row) => [
-          { label: 'View', onClick: handleView },
-          { label: 'Edit', onClick: handleEdit },
-          { label: 'Delete', danger: true, onClick: handleDelete },
+        getRowActions={() => [
+          { label: '👁 View', onClick: openView },
         ]}
       />
+
+      {showFilter && (
+        <FilterModal
+          title="Filter Design Requests"
+          onClose={() => setShowFilter(false)}
+          onReset={() => setDraftStatus('')}
+          onApply={() => {
+            setStatusFilter(draftStatus);
+            setShowFilter(false);
+          }}
+          width={480}
+          bodyMaxHeight={220}
+        >
+          <label className="dr-filter-field">
+            <span>Status</span>
+            <select value={draftStatus} onChange={(event) => setDraftStatus(event.target.value)}>
+              <option value="">All statuses</option>
+              {statuses.map((status) => <option key={status} value={status}>{status}</option>)}
+            </select>
+          </label>
+        </FilterModal>
+      )}
     </div>
   );
 }

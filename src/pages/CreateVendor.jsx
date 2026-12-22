@@ -1,31 +1,52 @@
-import { useMemo, useRef, useState } from 'react';
-import { getNextVendorId, saveVendor } from '../data/vendorsStore';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { getNextVendorId, saveVendor, updateVendor } from '../data/vendorsStore';
+import Toast, { useToast } from '../components/Toast';
+import Dropdown from '../components/Dropdown';
+import CountryCodePicker from '../components/CountryCodePicker';
+import { COUNTRY_CODES } from '../data/countryCodes';
+import { COUNTRY_STATES, getCitiesForState, getStatesForCountry } from '../data/locationData';
 import './CreateVendor.css';
 
-const BRANCH_OPTIONS = ['Main Branch', 'North Branch', 'South Branch', 'West Branch'];
+const BRANCH_OPTIONS = [
+  { value: 'UK', label: 'UK' },
+  { value: 'EUR', label: 'EUR' },
+];
 
-const BRANCH_CONTACTS = {
-  'Main Branch': {
-    procurement: ['Aarav Mehta', 'Priya Sharma'],
-    cs: ['Neha Kapoor', 'Rohan Desai'],
-    finance: ['Vikram Singh', 'Anita Rao'],
-  },
-  'North Branch': {
-    procurement: ['Daniel Brooks', 'Emma Wilson'],
-    cs: ['Olivia Hart', 'Liam Turner'],
-    finance: ['Sophia Clark', 'Noah Lewis'],
-  },
-  'South Branch': {
-    procurement: ['Michael Brown', 'Sarah Davis'],
-    cs: ['James Miller', 'Emily Taylor'],
-    finance: ['William Anderson', 'Grace Thomas'],
-  },
-  'West Branch': {
-    procurement: ['Ethan Moore', 'Ava Martin'],
-    cs: ['Lucas White', 'Mia Harris'],
-    finance: ['Benjamin Hall', 'Chloe Young'],
-  },
-};
+const PROCUREMENT_OPTIONS = [
+  ['test admin', 'ezhilarasi@ooynib.com'],
+  ['Joshamee Gibbs', 'joshamee.gibbs-pro@sparkpolo.com'],
+  ['Adams John', 'ragul.g@aaludra.com'],
+  ['Harikrishnan RD', 'harikrishnan.r@aaludra.com'],
+  ['Aaludra Support', 'support@aaludra.com'],
+  ['Indrazith M', 'indrazith.m@aaludra.com'],
+].map(([name, email]) => ({ value: name, label: `${name} (${email})` }));
+
+const CS_EXECUTIVE_OPTIONS = [
+  ['Sale Rep', 'salesrep@yzcalo.com'],
+  ['Ajith CJ', 'ajith.cj@aaludra.com'],
+  ['emailtest CS', 'csexecutive@olipii.com'],
+  ['test admin', 'ezhilarasi@ooynib.com'],
+  ['New CS', 'newcs@gmaill.com'],
+  ['Jack Sparrow', 'jack.sparrow-cs@sparkpolo.com'],
+  ['Adams John', 'ragul.g@aaludra.com'],
+  ['Bharath A', 'bharath@ozsaip.com'],
+  ['Harikrishnan RD', 'harikrishnan.r@aaludra.com'],
+  ['Aaludra Support', 'support@aaludra.com'],
+  ['Indrazith M', 'indrazith.m@aaludra.com'],
+].map(([name, email]) => ({ value: name, label: `${name} (${email})` }));
+
+const FINANCE_EXECUTIVE_OPTIONS = [
+  ['Shivaji R', 'shivaji@yzcalo.com'],
+  ['test admin', 'ezhilarasi@ooynib.com'],
+  ['Suganya Babu', 'suganyababu1110@gmail.com'],
+  ['Will Turner', 'will.turner-fi@sparkpolo.com'],
+  ['Adams John', 'ragul.g@aaludra.com'],
+  ['Design Lead', 'designlead@ozsaip.com'],
+  ['Finance Admin', 'finance@ozsaip.com'],
+  ['Harikrishnan RD', 'harikrishnan.r@aaludra.com'],
+  ['Aaludra Support', 'support@aaludra.com'],
+  ['Indrazith M', 'indrazith.m@aaludra.com'],
+].map(([name, email]) => ({ value: name, label: `${name} (${email})` }));
 
 const LOCATION_DATA = {
   'United States': {
@@ -55,15 +76,28 @@ const LOCATION_DATA = {
   },
 };
 
-const COUNTRY_OPTIONS = Object.keys(LOCATION_DATA);
-
-const PHONE_CODES = [
-  { value: '+1', label: '🇺🇸 (+1)' },
-  { value: '+44', label: '🇬🇧 (+44)' },
-  { value: '+91', label: '🇮🇳 (+91)' },
-  { value: '+61', label: '🇦🇺 (+61)' },
-  { value: '+1-CA', label: '🇨🇦 (+1)' },
+const COUNTRY_OPTIONS = [
+  'United States',
+  'India',
+  ...COUNTRY_CODES.map((country) => country.name).filter((name) => name !== 'United States' && name !== 'India'),
 ];
+const ADDRESS_COUNTRY_OPTIONS = COUNTRY_OPTIONS.map((country) => ({ value: country, label: country }));
+
+function getVendorStates(country) {
+  const states = LOCATION_DATA[country] || COUNTRY_STATES[country];
+  return states ? Object.keys(states) : getStatesForCountry(country);
+}
+
+function getVendorCities(country, state) {
+  const states = LOCATION_DATA[country] || COUNTRY_STATES[country];
+  if (states) return states[state] || [];
+  return getCitiesForState(country, state);
+}
+
+function includeCurrentOption(options, value) {
+  if (!value || options.some((option) => option.value === value)) return options;
+  return [{ value, label: value }, ...options];
+}
 
 function todayDDMMYYYY() {
   const d = new Date();
@@ -78,7 +112,8 @@ function formatBytes(bytes) {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const initialForm = () => ({
+const initialForm = (vendor = null) => {
+  const defaults = {
   onboardingDate: todayDDMMYYYY(),
   vendorId: getNextVendorId(),
   associatedBranch: '',
@@ -90,6 +125,7 @@ const initialForm = () => ({
   primaryContactEmail: '',
   primaryContactFirstName: '',
   primaryContactLastName: '',
+  primaryContactPhoneCountryIso2: 'us',
   primaryContactPhoneCode: '+1',
   primaryContactPhoneNumber: '',
   billingCountry: '',
@@ -107,10 +143,25 @@ const initialForm = () => ({
   manufacturingZipcode: '',
   users: [{ firstName: '', lastName: '', email: '' }],
   hasThirdPartyAudit: 'No',
-});
+  };
+  if (!vendor) return defaults;
+  return {
+    ...defaults,
+    ...vendor,
+    legalBusinessName: vendor.legalBusinessName || vendor.legalName || '',
+    primaryContactEmail: vendor.primaryContactEmail || vendor.email || '',
+    primaryContactPhoneCountryIso2: vendor.primaryContactPhoneCountryIso2
+      || COUNTRY_CODES.find((country) => country.dialCode === vendor.primaryContactPhoneCode)?.iso2
+      || 'us',
+    primaryContactPhoneNumber: vendor.primaryContactPhoneNumber || '',
+    onboardingDate: vendor.onboardingDate || defaults.onboardingDate,
+    vendorId: vendor.vendorId || defaults.vendorId,
+  };
+};
 
-export default function CreateVendor({ onBack, publicOnboarding = false }) {
-  const [form, setForm] = useState(initialForm);
+export default function CreateVendor({ onBack, onCancel, onSaved, publicOnboarding = false, mode = 'create', vendor = null }) {
+  const [form, setForm] = useState(() => initialForm(vendor));
+  const [activeTab, setActiveTab] = useState('Basic Info');
   const [errors, setErrors] = useState({});
   const [thirdPartyFile, setThirdPartyFile] = useState(null);
   const [selfAuditFile, setSelfAuditFile] = useState(null);
@@ -119,29 +170,35 @@ export default function CreateVendor({ onBack, publicOnboarding = false }) {
   const [submitting, setSubmitting] = useState(false);
   const thirdPartyInputRef = useRef(null);
   const selfAuditInputRef = useRef(null);
+  const { toast, showToast, hideToast } = useToast();
+  const isReadOnly = mode === 'view';
+  const isEditing = mode === 'edit';
 
-  const branchContacts = BRANCH_CONTACTS[form.associatedBranch] || null;
+  useEffect(() => {
+    const stored = sessionStorage.getItem('loomwise-vendor-toast');
+    if (!stored) return;
+    sessionStorage.removeItem('loomwise-vendor-toast');
+    try {
+      showToast(JSON.parse(stored));
+    } catch {
+      showToast({ type: 'success', message: stored });
+    }
+  }, [showToast]);
 
   const billingStates = useMemo(() => {
-    const c = LOCATION_DATA[form.billingCountry];
-    return c ? Object.keys(c) : [];
+    return getVendorStates(form.billingCountry);
   }, [form.billingCountry]);
 
   const billingCities = useMemo(() => {
-    const c = LOCATION_DATA[form.billingCountry];
-    if (!c) return [];
-    return c[form.billingState] || [];
+    return getVendorCities(form.billingCountry, form.billingState);
   }, [form.billingCountry, form.billingState]);
 
   const mfgStates = useMemo(() => {
-    const c = LOCATION_DATA[form.manufacturingCountry];
-    return c ? Object.keys(c) : [];
+    return getVendorStates(form.manufacturingCountry);
   }, [form.manufacturingCountry]);
 
   const mfgCities = useMemo(() => {
-    const c = LOCATION_DATA[form.manufacturingCountry];
-    if (!c) return [];
-    return c[form.manufacturingState] || [];
+    return getVendorCities(form.manufacturingCountry, form.manufacturingState);
   }, [form.manufacturingCountry, form.manufacturingState]);
 
   const setField = (key, value) => {
@@ -369,6 +426,7 @@ export default function CreateVendor({ onBack, publicOnboarding = false }) {
     if (!form.primaryContactFirstName.trim()) e.primaryContactFirstName = 'Required';
     if (!form.primaryContactLastName.trim()) e.primaryContactLastName = 'Required';
     if (!form.primaryContactPhoneNumber.trim()) e.primaryContactPhoneNumber = 'Required';
+    else if (!/^\d+$/.test(form.primaryContactPhoneNumber.trim())) e.primaryContactPhoneNumber = 'Enter digits only';
 
     if (!form.billingCountry) e.billingCountry = 'Required';
     if (!form.billingState) e.billingState = 'Required';
@@ -418,9 +476,10 @@ export default function CreateVendor({ onBack, publicOnboarding = false }) {
     }
     setSubmitting(true);
     try {
-      await saveVendor({
+      const vendorData = {
         vendorId: form.vendorId,
         legalName: form.legalBusinessName.trim(),
+        legalBusinessName: form.legalBusinessName.trim(),
         email: form.primaryContactEmail.trim(),
         onboardingDate: form.onboardingDate,
         ...(!publicOnboarding && {
@@ -432,6 +491,7 @@ export default function CreateVendor({ onBack, publicOnboarding = false }) {
         businessRegistrationNumber: form.businessRegistrationNumber.trim(),
         primaryContactFirstName: form.primaryContactFirstName.trim(),
         primaryContactLastName: form.primaryContactLastName.trim(),
+        primaryContactPhoneCountryIso2: form.primaryContactPhoneCountryIso2,
         primaryContactPhoneCode: form.primaryContactPhoneCode,
         primaryContactPhoneNumber: form.primaryContactPhoneNumber.trim(),
         billingCountry: form.billingCountry,
@@ -449,10 +509,31 @@ export default function CreateVendor({ onBack, publicOnboarding = false }) {
         manufacturingZipcode: form.manufacturingZipcode.trim(),
         users: form.users.map((u) => ({ firstName: u.firstName.trim(), lastName: u.lastName.trim(), email: u.email.trim() })),
         hasThirdPartyAudit: form.hasThirdPartyAudit,
-        thirdPartyAuditCertificateName: thirdPartyFile ? thirdPartyFile.name : '',
-        selfAuditFormName: selfAuditFile ? selfAuditFile.name : '',
-      });
-      onBack?.();
+        thirdPartyAuditCertificateName: thirdPartyFile ? thirdPartyFile.name : (vendor?.thirdPartyAuditCertificateName || ''),
+        selfAuditFormName: selfAuditFile ? selfAuditFile.name : (vendor?.selfAuditFormName || ''),
+        status: vendor?.status || 'Pending Onboard',
+      };
+      const saved = isEditing
+        ? await updateVendor(form.vendorId, vendorData)
+        : await saveVendor(vendorData);
+      if (!publicOnboarding) {
+        const notification = {
+          type: 'success',
+          message: isEditing
+            ? 'Vendor changes saved successfully.'
+            : 'Vendor created successfully. Confirmation email delivery is not configured.',
+        };
+        try {
+          sessionStorage.setItem('loomwise-vendor-toast', JSON.stringify(notification));
+        } catch {
+          showToast(notification);
+        }
+        onSaved?.(saved);
+      } else {
+        onBack?.();
+      }
+    } catch (error) {
+      showToast({ type: 'error', message: error?.message || 'Unable to save vendor changes.' });
     } finally {
       setSubmitting(false);
     }
@@ -495,21 +576,30 @@ export default function CreateVendor({ onBack, publicOnboarding = false }) {
           <h1 className="nv-public-title">New Vendor</h1>
         ) : (
           <>
-            <nav className="nv-breadcrumb" aria-label="Breadcrumb">
-              <button type="button" className="nv-breadcrumb__link" onClick={onBack}>Vendors</button>
-              <span className="nv-breadcrumb__sep" aria-hidden="true">&gt;</span>
-              <span className="nv-breadcrumb__current">New Vendor</span>
-            </nav>
-            <div className="nv-tabs" aria-label="Vendor form sections">
-              <span className="nv-tab nv-tab--active">Basic Info</span>
+            <div className="nv-detail-heading">
+              <nav className="nv-breadcrumb" aria-label="Breadcrumb">
+                <button type="button" className="nv-breadcrumb__link" onClick={onBack}>Vendors</button>
+                <span className="nv-breadcrumb__sep" aria-hidden="true">&gt;</span>
+                <span className="nv-breadcrumb__current">
+                  {isReadOnly ? 'View Vendor' : isEditing ? 'Edit Vendor' : 'New Vendor'}
+                  {(isReadOnly || isEditing) && ` (${form.vendorId})`}
+                </span>
+              </nav>
+              {(isReadOnly || isEditing) && <span className={`nv-status nv-status--${String(vendor?.status || 'Pending Onboard').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>{vendor?.status || 'Pending Onboard'}</span>}
+            </div>
+            <div className="nv-tabs" role="tablist" aria-label="Vendor sections">
+              {(isReadOnly || isEditing ? ['Basic Info', 'Users', 'PO Data Setup', 'Inventory', 'Documents'] : ['Basic Info']).map((tab) => (
+                <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} className={`nv-tab${activeTab === tab ? ' nv-tab--active' : ''}`} onClick={() => setActiveTab(tab)}>{tab}</button>
+              ))}
             </div>
           </>
         )}
       </section>
 
       <form className="nv-form-card" onSubmit={handleSubmit} noValidate>
+        <fieldset className="nv-fields" disabled={isReadOnly}>
         {!publicOnboarding && (
-          <div className="nv-section">
+          <div className={`nv-section${activeTab !== 'Basic Info' && mode !== 'create' ? ' nv-section--hidden' : ''}`}>
             <h2 className="nv-section__title">Internal Tracking</h2>
           <div className="nv-grid">
             <div className="nv-field">
@@ -522,56 +612,81 @@ export default function CreateVendor({ onBack, publicOnboarding = false }) {
             </div>
             <div className="nv-field" data-error-key={errors.associatedBranch ? 'associatedBranch' : undefined}>
               <label className="nv-label" htmlFor="associatedBranch">Associated Branch<span className="nv-required">*</span></label>
-              <div className="nv-select-wrap">
-                <select id="associatedBranch" className={inputClass('associatedBranch', 'nv-select')} value={form.associatedBranch} onChange={(e) => handleBranchChange(e.target.value)}>
-                  <option value="">Select Associated Branch</option>
-                  {BRANCH_OPTIONS.map((b) => <option key={b} value={b}>{b}</option>)}
-                </select>
-                <span className="nv-select-chevron" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
-                </span>
-              </div>
+              <Dropdown
+                id="associatedBranch"
+                label="Associated Branch"
+                options={includeCurrentOption(BRANCH_OPTIONS, form.associatedBranch)}
+                value={form.associatedBranch}
+                placeholder="Select Associated Branch"
+                onChange={handleBranchChange}
+                searchable
+                searchPlaceholder="Search..."
+                showRadio
+                className={`nv-vendor-dropdown${errors.associatedBranch ? ' nv-vendor-dropdown--error' : ''}`}
+                menuClassName="nv-vendor-dropdown-menu"
+              />
               {renderError('associatedBranch')}
             </div>
 
             <div className="nv-field" data-error-key={errors.procurementContact ? 'procurementContact' : undefined}>
               <label className="nv-label" htmlFor="procurementContact">Assigned Procurement Contact<span className="nv-required">*</span></label>
-              <div className="nv-select-wrap">
-                <select id="procurementContact" className={inputClass('procurementContact', 'nv-select')} value={form.procurementContact} onChange={(e) => setField('procurementContact', e.target.value)} disabled={!form.associatedBranch}>
-                  <option value="">{form.associatedBranch ? 'Select Procurement Contact' : 'Select Associated Branch first'}</option>
-                  {(branchContacts?.procurement || []).map((name) => <option key={name} value={name}>{name}</option>)}
-                </select>
-                {form.associatedBranch && <span className="nv-select-chevron" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg></span>}
-              </div>
+              <Dropdown
+                id="procurementContact"
+                label="Assigned Procurement Contact"
+                options={includeCurrentOption(PROCUREMENT_OPTIONS, form.procurementContact)}
+                value={form.procurementContact}
+                placeholder={form.associatedBranch ? 'Select Procurement Contact' : 'Select Associated Branch first'}
+                onChange={(value) => setField('procurementContact', value)}
+                disabled={!form.associatedBranch}
+                searchable
+                searchPlaceholder="Search..."
+                showRadio
+                className={`nv-vendor-dropdown${errors.procurementContact ? ' nv-vendor-dropdown--error' : ''}`}
+                menuClassName="nv-vendor-dropdown-menu"
+              />
               {renderError('procurementContact')}
             </div>
             <div className="nv-field" data-error-key={errors.csExecutive ? 'csExecutive' : undefined}>
               <label className="nv-label" htmlFor="csExecutive">Assigned CS Executive<span className="nv-required">*</span></label>
-              <div className="nv-select-wrap">
-                <select id="csExecutive" className={inputClass('csExecutive', 'nv-select')} value={form.csExecutive} onChange={(e) => setField('csExecutive', e.target.value)} disabled={!form.associatedBranch}>
-                  <option value="">{form.associatedBranch ? 'Select CS Executive' : 'Select Associated Branch first'}</option>
-                  {(branchContacts?.cs || []).map((name) => <option key={name} value={name}>{name}</option>)}
-                </select>
-                {form.associatedBranch && <span className="nv-select-chevron" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg></span>}
-              </div>
+              <Dropdown
+                id="csExecutive"
+                label="Assigned CS Executive"
+                options={includeCurrentOption(CS_EXECUTIVE_OPTIONS, form.csExecutive)}
+                value={form.csExecutive}
+                placeholder={form.associatedBranch ? 'Select CS Executive' : 'Select Associated Branch first'}
+                onChange={(value) => setField('csExecutive', value)}
+                disabled={!form.associatedBranch}
+                searchable
+                searchPlaceholder="Search..."
+                showRadio
+                className={`nv-vendor-dropdown${errors.csExecutive ? ' nv-vendor-dropdown--error' : ''}`}
+                menuClassName="nv-vendor-dropdown-menu"
+              />
               {renderError('csExecutive')}
             </div>
             <div className="nv-field" data-error-key={errors.financeExecutive ? 'financeExecutive' : undefined}>
               <label className="nv-label" htmlFor="financeExecutive">Assigned Finance Executive<span className="nv-required">*</span></label>
-              <div className="nv-select-wrap">
-                <select id="financeExecutive" className={inputClass('financeExecutive', 'nv-select')} value={form.financeExecutive} onChange={(e) => setField('financeExecutive', e.target.value)} disabled={!form.associatedBranch}>
-                  <option value="">{form.associatedBranch ? 'Select Finance Executive' : 'Select Associated Branch first'}</option>
-                  {(branchContacts?.finance || []).map((name) => <option key={name} value={name}>{name}</option>)}
-                </select>
-                {form.associatedBranch && <span className="nv-select-chevron" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg></span>}
-              </div>
+              <Dropdown
+                id="financeExecutive"
+                label="Assigned Finance Executive"
+                options={includeCurrentOption(FINANCE_EXECUTIVE_OPTIONS, form.financeExecutive)}
+                value={form.financeExecutive}
+                placeholder={form.associatedBranch ? 'Select Finance Executive' : 'Select Associated Branch first'}
+                onChange={(value) => setField('financeExecutive', value)}
+                disabled={!form.associatedBranch}
+                searchable
+                searchPlaceholder="Search..."
+                showRadio
+                className={`nv-vendor-dropdown${errors.financeExecutive ? ' nv-vendor-dropdown--error' : ''}`}
+                menuClassName="nv-vendor-dropdown-menu"
+              />
               {renderError('financeExecutive')}
             </div>
           </div>
           </div>
         )}
         {/* Company Information */}
-        <div className="nv-section">
+        <div className={`nv-section${activeTab !== 'Basic Info' && mode !== 'create' ? ' nv-section--hidden' : ''}`}>
           <h2 className="nv-section__title">Company Information</h2>
           <div className="nv-grid">
             <div className="nv-field" data-error-key={errors.legalBusinessName ? 'legalBusinessName' : undefined}>
@@ -604,12 +719,18 @@ export default function CreateVendor({ onBack, publicOnboarding = false }) {
               <label className="nv-label" htmlFor="primaryContactPhoneNumber">Primary Contact Phone Number<span className="nv-required">*</span></label>
               <div className={`nv-phone${errors.primaryContactPhoneNumber ? ' nv-phone--error' : ''}`}>
                 <div className="nv-phone__code-wrap">
-                  <select className="nv-phone__code" value={form.primaryContactPhoneCode} onChange={(e) => setField('primaryContactPhoneCode', e.target.value)} aria-label="Country code">
-                    {PHONE_CODES.map((c) => <option key={c.value + c.label} value={c.value}>{c.label}</option>)}
-                  </select>
-                  <span className="nv-phone__chevron" aria-hidden="true">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
-                  </span>
+                  <CountryCodePicker
+                    valueIso2={form.primaryContactPhoneCountryIso2}
+                    ariaLabel="Primary Contact Phone Country Code"
+                    className="nv-phone-country-trigger"
+                    menuClassName="nv-phone-country-menu"
+                    dialCodeOnRight
+                    showParentheses
+                    onChange={(country) => {
+                      setField('primaryContactPhoneCountryIso2', country.iso2);
+                      setField('primaryContactPhoneCode', country.dialCode);
+                    }}
+                  />
                 </div>
                 <input id="primaryContactPhoneNumber" className="nv-phone__number" placeholder="Enter phone number" value={form.primaryContactPhoneNumber} onChange={(e) => setField('primaryContactPhoneNumber', e.target.value)} />
               </div>
@@ -619,18 +740,24 @@ export default function CreateVendor({ onBack, publicOnboarding = false }) {
         </div>
 
         {/* Billing Address */}
-        <div className="nv-section">
+        <div className={`nv-section${activeTab !== 'Basic Info' && mode !== 'create' ? ' nv-section--hidden' : ''}`}>
           <h2 className="nv-section__title">Billing Address</h2>
           <div className="nv-grid">
             <div className="nv-field" data-error-key={errors.billingCountry ? 'billingCountry' : undefined}>
               <label className="nv-label" htmlFor="billingCountry">Country<span className="nv-required">*</span></label>
-              <div className="nv-select-wrap">
-                <select id="billingCountry" className={inputClass('billingCountry', 'nv-select')} value={form.billingCountry} onChange={(e) => handleBillingCountryChange(e.target.value)}>
-                  <option value="">Select Country</option>
-                  {COUNTRY_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-                <span className="nv-select-chevron" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg></span>
-              </div>
+              <Dropdown
+                id="billingCountry"
+                label="Country"
+                options={ADDRESS_COUNTRY_OPTIONS}
+                value={form.billingCountry}
+                placeholder="Select Country"
+                onChange={handleBillingCountryChange}
+                searchable
+                searchPlaceholder="Search..."
+                showRadio
+                className={`nv-vendor-dropdown${errors.billingCountry ? ' nv-vendor-dropdown--error' : ''}`}
+                menuClassName="nv-vendor-dropdown-menu"
+              />
               {renderError('billingCountry')}
             </div>
             <div className="nv-field" data-error-key={errors.billingState ? 'billingState' : undefined}>
@@ -673,7 +800,7 @@ export default function CreateVendor({ onBack, publicOnboarding = false }) {
           </div>
         </div>
         {/* Manufacturing Site Address */}
-        <div className="nv-section">
+        <div className={`nv-section${activeTab !== 'Basic Info' && mode !== 'create' ? ' nv-section--hidden' : ''}`}>
           <h2 className="nv-section__title">Manufacturing Site Address</h2>
           <label className="nv-checkbox-row">
             <input type="checkbox" className="nv-checkbox" checked={form.manufacturingSameAsBilling} onChange={(e) => handleManufacturingSameAsBilling(e.target.checked)} />
@@ -682,13 +809,20 @@ export default function CreateVendor({ onBack, publicOnboarding = false }) {
           <div className="nv-grid">
             <div className="nv-field" data-error-key={errors.manufacturingCountry ? 'manufacturingCountry' : undefined}>
               <label className="nv-label" htmlFor="manufacturingCountry">Country<span className="nv-required">*</span></label>
-              <div className="nv-select-wrap">
-                <select id="manufacturingCountry" className={inputClass('manufacturingCountry', 'nv-select')} value={form.manufacturingCountry} onChange={(e) => handleMfgCountryChange(e.target.value)} disabled={form.manufacturingSameAsBilling}>
-                  <option value="">Select Country</option>
-                  {COUNTRY_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-                {!form.manufacturingSameAsBilling && <span className="nv-select-chevron" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg></span>}
-              </div>
+              <Dropdown
+                id="manufacturingCountry"
+                label="Country"
+                options={ADDRESS_COUNTRY_OPTIONS}
+                value={form.manufacturingCountry}
+                placeholder="Select Country"
+                onChange={handleMfgCountryChange}
+                disabled={form.manufacturingSameAsBilling}
+                searchable
+                searchPlaceholder="Search..."
+                showRadio
+                className={`nv-vendor-dropdown${errors.manufacturingCountry ? ' nv-vendor-dropdown--error' : ''}`}
+                menuClassName="nv-vendor-dropdown-menu"
+              />
               {renderError('manufacturingCountry')}
             </div>
             <div className="nv-field" data-error-key={errors.manufacturingState ? 'manufacturingState' : undefined}>
@@ -732,7 +866,7 @@ export default function CreateVendor({ onBack, publicOnboarding = false }) {
         </div>
 
         {/* Portal User Access Information */}
-        <div className="nv-section">
+        <div className={`nv-section${mode !== 'create' && activeTab !== 'Users' ? ' nv-section--hidden' : ''}`}>
           <h2 className="nv-section__title">Portal User Access Information</h2>
           {form.users.map((user, index) => (
             <div className="nv-user-block" key={index}>
@@ -772,7 +906,7 @@ export default function CreateVendor({ onBack, publicOnboarding = false }) {
         </div>
 
         {/* Documents */}
-        <div className="nv-section">
+        <div className={`nv-section${mode !== 'create' && activeTab !== 'Documents' ? ' nv-section--hidden' : ''}`}>
           <h2 className="nv-section__title">Documents</h2>
           <div className="nv-field nv-field--full">
             <span className="nv-label">Do you have a third-party Audit Certificate?<span className="nv-required">*</span></span>
@@ -795,7 +929,7 @@ export default function CreateVendor({ onBack, publicOnboarding = false }) {
                 <span className="nv-file-box__icon" aria-hidden="true">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                 </span>
-                <span className={`nv-file-box__text${thirdPartyFile ? ' nv-file-box__text--value' : ''}`}>{thirdPartyFile ? thirdPartyFile.name : 'Choose File'}</span>
+                <span className={`nv-file-box__text${thirdPartyFile || (isReadOnly && vendor?.thirdPartyAuditCertificateName) ? ' nv-file-box__text--value' : ''}`}>{thirdPartyFile ? thirdPartyFile.name : isReadOnly ? (vendor?.thirdPartyAuditCertificateName || 'No document uploaded') : 'Choose File'}</span>
                 <input key={thirdPartyFileKey} ref={thirdPartyInputRef} type="file" className="nv-file-box__input" accept=".pdf,.doc,.docx" aria-label="Third Party Audit Certificate" onChange={(e) => handleThirdPartyFile(e.target.files && e.target.files[0])} />
                 <span className="nv-file-box__icon nv-file-box__icon--upload" aria-hidden="true">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -823,7 +957,7 @@ export default function CreateVendor({ onBack, publicOnboarding = false }) {
                 <span className="nv-file-box__icon" aria-hidden="true">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                 </span>
-                <span className={`nv-file-box__text${selfAuditFile ? ' nv-file-box__text--value' : ''}`}>{selfAuditFile ? selfAuditFile.name : 'Choose File'}</span>
+                <span className={`nv-file-box__text${selfAuditFile || (isReadOnly && vendor?.selfAuditFormName) ? ' nv-file-box__text--value' : ''}`}>{selfAuditFile ? selfAuditFile.name : isReadOnly ? (vendor?.selfAuditFormName || 'No document uploaded') : 'Choose File'}</span>
                 <input key={selfAuditFileKey} ref={selfAuditInputRef} type="file" className="nv-file-box__input" accept=".pdf,.doc,.docx" aria-label="Self Audit Form" onChange={(e) => handleSelfAuditFile(e.target.files && e.target.files[0])} />
                 <span className="nv-file-box__icon nv-file-box__icon--upload" aria-hidden="true">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -840,14 +974,21 @@ export default function CreateVendor({ onBack, publicOnboarding = false }) {
             </div>
           </div>
         </div>
+        {(mode !== 'create' && (activeTab === 'PO Data Setup' || activeTab === 'Inventory')) && (
+          <div className="nv-tab-placeholder">{activeTab} information is not available for this vendor yet.</div>
+        )}
+        </fieldset>
 
-        <div className="nv-footer">
-          {!publicOnboarding && <button type="button" className="nv-btn nv-btn--outline" onClick={onBack}>Back</button>}
-          <button type="submit" className="nv-btn nv-btn--primary" disabled={submitting}>
-            {publicOnboarding ? 'Submit Vendor Information' : 'Create & Send for Confirmation'}
-          </button>
-        </div>
+        {!isReadOnly && (
+          <div className="nv-footer">
+            {!publicOnboarding && <button type="button" className="nv-btn nv-btn--outline" onClick={onCancel || onBack}>Cancel</button>}
+            <button type="submit" className="nv-btn nv-btn--primary" disabled={submitting}>
+              {publicOnboarding ? 'Submit Vendor Information' : isEditing ? 'Save Changes' : 'Create & Send for Confirmation'}
+            </button>
+          </div>
+        )}
       </form>
+      <Toast toast={toast} onClose={hideToast} />
     </div>
   );
 }

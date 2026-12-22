@@ -1,0 +1,56 @@
+﻿.il-page { display:grid; gap:24px; }
+.il-header-card { background:#fff; border:1px solid #E5E7EB; border-radius:16px; padding:24px 28px; display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; }
+.il-header-left { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+.il-title { margin:0; font-size:40px; line-height:1.2; font-weight:700; color:#111827; }
+.il-count { display:inline-flex; align-items:center; min-height:34px; padding:6px 16px; border-radius:999px; background:#FFEDD5; color:#C2410C; font-size:14px; font-weight:600; }
+.il-header-right { display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+.il-refresh { width:44px; height:44px; border:none; background:transparent; color:#F97316; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; padding:0; }
+.il-refresh:hover { background:#FFF7ED; color:#EA580C; }
+.il-primary-btn { height:56px; padding:0 30px; border:1px solid #F97316; border-radius:999px; background:#F97316; color:#fff; font-size:18px; font-weight:600; font-family:var(--font-sans); display:inline-flex; align-items:center; gap:10px; cursor:pointer; }
+.il-primary-btn:hover { background:#EA580C; border-color:#EA580C; }
+
+.il-table .rt-search { width:670px; max-width:100%; flex:0 1 670px; }
+.il-table .rt-search__input { height:52px; border-radius:12px; font-size:16px; }
+.il-table .rt-th { background:#F3F4F6; color:#374151; font-weight:600; font-size:14px; }
+.il-table .rt-th__sort { color:#374151; font-weight:600; }
+.il-table .rt-td, .il-table .rt-row { height:72px; }
+.il-table .rt-td { font-size:15px; color:#111827; }
+.il-table .rt-table-wrap { scrollbar-width: thin; scrollbar-color:#D1D5DB #F3F4F6; }
+.il-ellipsis { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#111827; }
+
+.il-status { display:inline-flex; align-items:center; justify-content:center; min-height:32px; padding:5px 14px; border-radius:999px; font-size:13px; font-weight:600; white-space:nowrap; }
+.il-status--grey { background:#F3F4F6; color:#6B7280; }
+.il-status--amber { background:#FEF3C7; color:#B45309; }
+.il-status--blue { background:#DBEAFE; color:#1D4ED8; }
+.il-status--light-orange { background:#FFEDD5; color:#EA580C; }
+.il-status--green { background:#DCFCE7; color:#15803D; }
+.il-status--red { background:#FEE2E2; color:#DC2626; }
+.il-status--cancelled { background:#F3F4F6; color:#6B7280; text-decoration:line-through; }
+.il-status--red-orange { background:#FFE4E6; color:#C2410C; }
+.il-status--purple { background:#F3E8FF; color:#7E22CE; }
+
+.il-error-card { background:#fff; border:1px solid #E5E7EB; border-radius:16px; padding:24px 28px; display:flex; align-items:center; gap:12px; }
+.il-error-text { margin:0; color:#B91C1C; font-size:15px; }
+.il-retry { border:none; background:transparent; color:#F97316; font-weight:600; font-size:15px; font-family:var(--font-sans); cursor:pointer; text-decoration:underline; padding:0; }
+
+/* Filter modal */
+.cf-modal.il-filter-modal { overflow: visible; border-radius:24px; }
+.cf-modal.il-filter-modal .cf-modal__header { padding:36px 36px 0 36px; }
+.cf-modal.il-filter-modal .cf-modal__body { padding:24px 36px 0 36px; overflow: visible; max-height:none; }
+.cf-modal.il-filter-modal .cf-modal__footer.il-filter-footer { padding:24px 36px 36px 36px; box-shadow:0 -8px 20px rgba(17,24,39,0.04); gap:36px; }
+.il-filter-btn { min-width:180px; min-height:52px; font-size:18px; }
+.il-filter-field { min-width:0; }
+
+.il-status-dd .lw-dropdown__trigger { min-height:64px; height:64px; border-radius:12px; justify-content:center; text-align:center; padding-left:44px; padding-right:44px; position:relative; }
+.il-status-dd .lw-dropdown__trigger span:first-child { flex:1; text-align:center; }
+.il-status-dd .lw-dropdown__chevron { position:absolute; right:18px; top:50%; transform:translateY(-50%); }
+.il-status-dd-menu { border-radius:16px; }
+.il-status-dd-menu .lw-dropdown-menu__options { max-height:320px; }
+.il-status-dd-menu .lw-dropdown-menu__option { justify-content:center; text-align:center; }
+.il-status-dd-menu .lw-dropdown-menu__option:hover,
+.il-status-dd-menu .lw-dropdown-menu__option--selected { background:#FFEDD5; color:#C2410C; }
+
+@media (max-width: 768px) {
+  .il-title { font-size:32px; }
+  .il-table .rt-search { width:100%; flex-basis:100%; }
+}

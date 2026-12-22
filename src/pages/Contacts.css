@@ -103,41 +103,47 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
-  padding: 14px;
+  padding: 24px 24px 0;
   display: grid;
-  gap: 14px;
+  gap: 0;
 }
 
 .contacts-card__filters {
   display: flex;
-  gap: 10px;
+  gap: 24px;
   flex-wrap: wrap;
   align-items: center;
+  padding: 0 0 24px;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .contacts-search-wrap {
   position: relative;
-  flex: 1;
+  width: 670px;
+  max-width: 45%;
   min-width: 240px;
+  flex: 0 1 670px;
 }
 
 .contacts-search-wrap__icon {
   position: absolute;
-  left: 10px;
+  left: 24px;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--color-text-muted);
+  color: #9CA3AF;
   display: grid;
   place-items: center;
+  pointer-events: none;
 }
 
 .contacts-card__search {
   width: 100%;
+  box-sizing: border-box;
   border: 1px solid #E5E7EB;
-  border-radius: 10px;
-  height: 52px;
-  padding: 0 16px 0 36px;
-  font-size: 16px;
+  border-radius: 9999px;
+  height: 64px;
+  padding: 0 24px 0 56px;
+  font-size: 18px;
   font-weight: 400;
   color: #111827;
   background: #fff;
@@ -149,39 +155,68 @@
   opacity: 1;
 }
 
-.contacts-card__search:focus {
+.contacts-card__search:hover,
+.contacts-card__filter-btn:hover {
+  border-color: #F97316;
+}
+
+.contacts-card__search:focus,
+.contacts-card__search:focus-visible {
   outline: none;
   border-color: #F97316;
-  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.12);
+  box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.14);
 }
 
 .contacts-card__filter-btn {
-  border: 1px solid var(--color-border);
+  border: 1px solid #E5E7EB;
   background: #fff;
-  border-radius: 10px;
-  padding: 10px 14px;
+  border-radius: 9999px;
+  height: 64px;
+  padding: 0 32px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 12px;
+  color: #374151;
+  font-size: 18px;
+  font-weight: 500;
 }
 
 .contacts-card__filter-btn:hover {
-  background: var(--color-primary-soft);
+  background: #FFF7ED;
+}
+
+.contacts-card__filter-btn:focus-visible {
+  outline: none;
+  border-color: #F97316;
+  box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.14);
+}
+
+.contacts__action-wrap {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
 }
 
 .contacts__row-action {
+  width: 40px;
+  height: 40px;
   border: none;
   background: transparent;
   cursor: pointer;
-  font-size: 1.4rem;
-  line-height: 1;
-  color: var(--color-text-muted);
-  padding: 2px 6px;
+  border-radius: 50%;
+  color: #6B7280;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
 }
 
-.contacts__row-action:hover {
-  color: var(--color-text);
+.contacts__row-action:hover,
+.contacts__row-action--open {
+  background: #F3F4F6;
+  color: #374151;
 }
 
 .contacts-empty {
@@ -444,4 +479,45 @@
   .cf-modal__body { padding: 0 20px 20px 20px; }
   .cf-modal__footer { padding: 16px 20px 24px 20px; gap: 16px; }
   .cf-modal__title { font-size: 30px; }
+}
+
+/* Contacts view dropdown */
+.contacts__view-dropdown { width: 190px; }
+.contacts__view-dropdown .lw-dropdown__trigger {
+  height: 52px; border:1px solid #E5E7EB; border-radius:10px; padding:0 40px 0 16px;
+  font-size:16px; text-align:left;
+}
+.contacts__view-dropdown .lw-dropdown__chevron { right:16px; color:#6B7280; }
+
+/* Row action popover (rendered in a portal so table overflow cannot clip it) */
+.contacts__action-menu {
+  position: fixed;
+  transform: translateX(-100%);
+  min-width: 240px;
+  background: #fff;
+  border: 1px solid #E5E7EB;
+  border-radius: 12px;
+  box-shadow: 0 16px 32px rgba(15, 23, 42, 0.16);
+  padding: 6px;
+  z-index: 1300;
+}
+.contacts__action-menu button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border: none;
+  background: transparent;
+  color: #4B5563;
+  font: 500 18px var(--font-sans);
+  text-align: left;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.contacts__action-menu button:hover,
+.contacts__action-menu button:focus-visible {
+  background: #FFF7ED;
+  color: #EA580C;
+  outline: none;
 }

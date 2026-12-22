@@ -26,10 +26,16 @@ export default function Dropdown({
   placeholder,
   onChange,
   className = '',
+  menuClassName = '',
+  disabled = false,
   searchable = false,
   searchPlaceholder = 'Search',
   emptyMessage = 'No options found',
   flip = false,
+  showRadio = false,
+  checkInRadio = false,
+  flipChevron = false,
+  menuMaxHeight = 400,
 }) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState(null);
@@ -46,7 +52,7 @@ export default function Dropdown({
   const updatePosition = useCallback(() => {
     const rect = triggerRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const menuLimit = searchable ? 400 : 380;
+    const menuLimit = searchable ? menuMaxHeight : 380;
     const desiredHeight = Math.min(menuLimit, 52 + (searchable ? 48 : 0) + options.length * 54);
     const spaceBelow = window.innerHeight - rect.bottom - 12;
     const spaceAbove = rect.top - 12;
@@ -59,7 +65,7 @@ export default function Dropdown({
       width: rect.width,
       maxHeight,
     });
-  }, [flip, options.length, searchable]);
+  }, [flip, menuMaxHeight, options.length, searchable]);
 
   useLayoutEffect(() => {
     if (!open) return undefined;
@@ -128,7 +134,7 @@ export default function Dropdown({
 
   const menu = open && position && (
     <div
-      className={`lw-dropdown-menu${searchable ? ' lw-dropdown-menu--searchable' : ''}`}
+      className={`lw-dropdown-menu${searchable ? ' lw-dropdown-menu--searchable' : ''}${menuClassName ? ` ${menuClassName}` : ''}`}
       ref={menuRef}
       role="listbox"
       aria-label={label}
@@ -155,12 +161,17 @@ export default function Dropdown({
             type="button"
             role="option"
             aria-selected={value === option.value}
-            className={`lw-dropdown-menu__option${value === option.value ? ' lw-dropdown-menu__option--selected' : ''}`}
+            className={`lw-dropdown-menu__option${value === option.value ? ' lw-dropdown-menu__option--selected' : ''}${showRadio ? ' lw-dropdown-menu__option--radio' : ''}`}
             key={option.value}
             onClick={() => selectOption(option)}
           >
+            {showRadio && (
+              <span className="lw-dropdown-menu__radio" aria-hidden="true">
+                {checkInRadio && value === option.value && <CheckIcon />}
+              </span>
+            )}
             <span>{option.label}</span>
-            {value === option.value && <CheckIcon />}
+            {value === option.value && !(showRadio && checkInRadio) && <CheckIcon />}
           </button>
         ))}
         {visibleOptions.length === 0 && <div className="lw-dropdown-menu__empty">{emptyMessage}</div>}
@@ -181,7 +192,9 @@ export default function Dropdown({
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
+        disabled={disabled}
         onClick={() => {
+          if (disabled) return;
           setSearchText('');
           setOpen((previous) => !previous);
         }}
@@ -194,7 +207,7 @@ export default function Dropdown({
         }}
       >
         <span className={!selected ? 'lw-dropdown__placeholder' : ''}>{selected?.label || placeholder}</span>
-        <span className="lw-dropdown__chevron"><Chevron direction="down" /></span>
+        <span className="lw-dropdown__chevron"><Chevron direction={flipChevron && open ? 'up' : 'down'} /></span>
       </button>
       {typeof document !== 'undefined' && menu ? createPortal(menu, document.body) : null}
     </div>

@@ -1,0 +1,66 @@
+﻿.cfi-page { display:grid; gap:24px; }
+.cfi-header-card { background:#fff; border:1px solid #E5E7EB; border-radius:16px; padding:24px 28px; }
+.cfi-breadcrumb { display:flex; align-items:center; gap:10px; font-size:28px; font-weight:700; line-height:1.2; }
+.cfi-breadcrumb__link { border:none; background:transparent; padding:0; margin:0; font:inherit; color:#6B7280; cursor:pointer; }
+.cfi-breadcrumb__link:hover { color:#374151; }
+.cfi-breadcrumb__sep { color:#9CA3AF; font-weight:500; }
+.cfi-breadcrumb__current { color:#111827; }
+.cfi-form-card { background:#fff; border:1px solid #E5E7EB; border-radius:16px; padding:28px; }
+.cfi-form-card--assoc { margin-top:0; }
+.cfi-section-title { margin:0 0 24px 0; font-size:22px; font-weight:700; color:#111827; }
+.cfi-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px 28px; }
+.cfi-field { min-width:0; }
+.cfi-label { display:block; margin-bottom:10px; font-size:20px; font-weight:500; color:#1F2937; line-height:1.4; }
+.cfi-req { color:#EF4444; margin-left:2px; }
+.cfi-input { width:100%; min-height:64px; box-sizing:border-box; padding:12px 20px; font-size:18px; font-family:var(--font-sans); color:#111827; background:#fff; border:1px solid #D1D5DB; border-radius:12px; outline:none; }
+.cfi-input::placeholder { color:#9CA3AF; }
+.cfi-input:focus { border:2px solid #F97316; padding:11px 19px; box-shadow:0 0 0 3px rgba(249,115,22,0.10); }
+.cfi-input--readonly { background:#F9FAFB; color:#6B7280; }
+.cfi-input--readonly:focus { border:1px solid #D1D5DB; padding:12px 20px; box-shadow:none; }
+.cfi-input--err { border-color:#EF4444; }
+.cfi-error { margin:8px 0 0 0; font-size:13px; color:#EF4444; line-height:1.4; }
+.cfi-hint { margin:8px 0 0 0; font-size:13px; color:#6B7280; line-height:1.4; }
+.cfi-dd .lw-dropdown__trigger { min-height:64px; height:64px; border-radius:12px; font-size:18px; text-align:left; padding-left:20px; }
+.cfi-dd .lw-dropdown__trigger .lw-dropdown__placeholder { color:#9CA3AF; }
+.cfi-textarea { width:100%; min-height:150px; box-sizing:border-box; padding:16px 20px; font-size:18px; font-family:var(--font-sans); color:#111827; background:#fff; border:1px solid #D1D5DB; border-radius:12px; outline:none; resize:vertical; }
+.cfi-textarea::placeholder { color:#9CA3AF; }
+.cfi-textarea:focus { border:2px solid #F97316; padding:15px 19px; box-shadow:0 0 0 3px rgba(249,115,22,0.10); }
+
+.cfi-money { min-height:64px; box-sizing:border-box; border:1px solid #D1D5DB; border-radius:12px; background:#fff; display:flex; align-items:center; overflow:hidden; }
+.cfi-money:focus-within { border:2px solid #F97316; box-shadow:0 0 0 3px rgba(249,115,22,0.10); }
+.cfi-money--err { border-color:#EF4444; }
+.cfi-money__prefix { min-width:52px; align-self:stretch; display:inline-flex; align-items:center; justify-content:center; color:#F97316; font-size:20px; font-weight:600; border-right:1px solid #E5E7EB; background:#FFF7ED; }
+.cfi-money__input { flex:1; min-width:0; height:62px; border:none; outline:none; background:transparent; padding:0 18px; font-size:18px; font-family:var(--font-sans); color:#111827; }
+.cfi-money:focus-within .cfi-money__input { height:60px; }
+.cfi-money__input::placeholder { color:#9CA3AF; }
+
+.cfi-filebox { min-height:64px; box-sizing:border-box; padding:12px 18px; border:1px solid #D1D5DB; border-radius:12px; background:#fff; display:flex; align-items:center; justify-content:space-between; gap:16px; cursor:pointer; }
+.cfi-filebox:hover { border-color:#9CA3AF; }
+.cfi-filebox:focus { outline:none; border:2px solid #F97316; padding:11px 17px; }
+.cfi-filebox--err { border-color:#EF4444; }
+.cfi-filebox__left { display:flex; align-items:center; gap:12px; min-width:0; }
+.cfi-filebox__icon { color:#6B7280; display:inline-flex; flex:0 0 auto; }
+.cfi-filebox__placeholder { color:#6B7280; font-size:18px; }
+.cfi-filebox__name { color:#111827; font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cfi-filebox__upload { color:#F97316; display:inline-flex; flex:0 0 auto; }
+
+.cfi-assoc-empty { min-height:180px; border:1px dashed #D1D5DB; border-radius:12px; display:flex; align-items:center; justify-content:center; padding:24px; background:#fff; }
+.cfi-assoc-empty__text { margin:0; color:#6B7280; font-size:16px; text-align:center; }
+.cfi-assoc-table-wrap { border:1px solid #E5E7EB; border-radius:12px; overflow-x:auto; overflow-y:hidden; }
+.cfi-assoc-table { width:100%; min-width:720px; border-collapse:collapse; background:#fff; }
+.cfi-assoc-table th, .cfi-assoc-table td { padding:16px 18px; text-align:left; font-size:15px; border-bottom:1px solid #E5E7EB; color:#111827; vertical-align:middle; }
+.cfi-assoc-table th { background:#F9FAFB; color:#374151; font-weight:600; }
+.cfi-assoc-table tbody tr:last-child td { border-bottom:none; }
+.cfi-assoc-check-col { width:56px; text-align:center; }
+.cfi-check { width:20px; height:20px; border-radius:4px; border:1.5px solid #D1D5DB; background:#fff; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; padding:0; color:#fff; }
+.cfi-check--checked { background:#F97316; border-color:#F97316; }
+.cfi-assoc-none { text-align:center; color:#6B7280; padding:24px 18px; }
+
+.cfi-footer { display:flex; align-items:center; gap:16px; padding:4px 0; justify-content:flex-start; }
+.cfi-save-btn { min-width:140px; height:52px; padding:0 28px; border-radius:999px; border:1px solid #F97316; background:#F97316; color:#fff; font-size:18px; font-weight:600; font-family:var(--font-sans); cursor:pointer; }
+.cfi-save-btn:hover { background:#EA580C; border-color:#EA580C; }
+.cfi-cancel-btn { min-width:140px; height:52px; padding:0 28px; border-radius:999px; border:1.5px solid #F97316; background:#fff; color:#F97316; font-size:18px; font-weight:600; font-family:var(--font-sans); cursor:pointer; }
+.cfi-cancel-btn:hover { background:#FFF7ED; }
+
+@media (max-width: 1200px) { .cfi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width: 768px) { .cfi-grid { grid-template-columns:1fr; } .cfi-form-card { padding:20px; } .cfi-breadcrumb { font-size:24px; flex-wrap:wrap; } }

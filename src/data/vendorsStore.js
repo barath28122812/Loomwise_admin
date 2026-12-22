@@ -60,7 +60,29 @@ export async function saveVendor(vendor) {
     createdAt: vendor.createdAt || now,
     updatedAt: now,
   };
-  vendors.push(record);
+  vendors.unshift(record);
+  writeVendors(vendors);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  return record;
+}
+
+export function getVendorById(vendorId) {
+  return readVendors().find((vendor) => String(vendor.vendorId) === String(vendorId)) || null;
+}
+
+export async function updateVendor(vendorId, changes) {
+  const vendors = readVendors();
+  const index = vendors.findIndex((vendor) => String(vendor.vendorId) === String(vendorId));
+  if (index < 0) throw new Error(`Vendor ${vendorId} was not found.`);
+  const record = {
+    ...vendors[index],
+    ...changes,
+    vendorId: vendors[index].vendorId,
+    onboardingDate: vendors[index].onboardingDate,
+    createdAt: vendors[index].createdAt,
+    updatedAt: new Date().toISOString(),
+  };
+  vendors[index] = record;
   writeVendors(vendors);
   await new Promise((resolve) => setTimeout(resolve, 100));
   return record;
