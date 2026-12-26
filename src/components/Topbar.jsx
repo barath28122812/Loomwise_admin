@@ -1,9 +1,11 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
+import { getSelectableTopbarBranchOptions } from '../data/topbarBranches'
 import './Topbar.css'
 
 export default function Topbar({ region = 'UK', onRegionChange, onLogoClick, onSignOut }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const notifications = 3
+  const branches = getSelectableTopbarBranchOptions(region)
 
   return (
     <header className="topbar">
@@ -29,8 +31,7 @@ export default function Topbar({ region = 'UK', onRegionChange, onLogoClick, onS
             onChange={(e) => onRegionChange?.(e.target.value)}
             aria-label="Region selector"
           >
-            <option value="UK">UK</option>
-            <option value="EUR">EUR</option>
+            {branches.map((branch) => <option key={branch.code || branch.value} value={branch.value}>{branch.value}</option>)}
           </select>
         </label>
 
@@ -59,18 +60,6 @@ export default function Topbar({ region = 'UK', onRegionChange, onLogoClick, onS
               <div className="topbar__menu-mobile-meta">
                 <div className="topbar__menu-mobile-name">Alex Morgan</div>
                 <div className="topbar__menu-mobile-role">Administrator</div>
-                <label className="topbar__menu-mobile-region">
-                  <span>Region</span>
-                  <select
-                    className="topbar__region-select topbar__region-select--menu"
-                    value={region}
-                    onChange={(e) => onRegionChange?.(e.target.value)}
-                    aria-label="Region selector"
-                  >
-                    <option value="UK">UK</option>
-                    <option value="EUR">EUR</option>
-                  </select>
-                </label>
               </div>
               <button role="menuitem" className="topbar__menu-item" type="button">Profile</button>
               <button
@@ -82,7 +71,7 @@ export default function Topbar({ region = 'UK', onRegionChange, onLogoClick, onS
                   onSignOut?.()
                 }}
               >
-                Sign out
+                Logout
               </button>
             </div>
           )}
@@ -91,3 +80,4 @@ export default function Topbar({ region = 'UK', onRegionChange, onLogoClick, onS
     </header>
   )
 }
+

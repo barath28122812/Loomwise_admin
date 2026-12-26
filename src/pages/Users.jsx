@@ -3,17 +3,32 @@ import RecordsTable from '../components/RecordsTable';
 import Dropdown from '../components/Dropdown';
 import MultiSelectDropdown from '../components/MultiSelectDropdown';
 import Toast, { useToast } from '../components/Toast';
-import { loadUsers, saveUsers } from '../data/users';
+import { USER_DEPARTMENT_OPTIONS, getUserRoleOptions } from '../data/userOptions';
+import { getUserNumber, loadUsers } from '../data/users';
 import '../components/FilterModal.css';
+import '../components/UserControls.css';
 import './Users.css';
 
-const ROLE_OPTIONS = ['QA Admin', 'new1', 'new', 'vendor cs', 'designer 1', 'Purchase', 'Designer', 'Sales', 'Finance', 'Client Success', 'Admin'];
-const DEPARTMENT_OPTIONS = ['Sales'];
 const STATUS_OPTIONS = ['Active', 'Inactive'];
+const TOAST_KEY = 'loomwise-user-toast';
+const SAVED_MESSAGES = { created: 'User created successfully', updated: 'User updated successfully' };
 
-export default function Users({ onCreate }) {
+const iconProps = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
+const VIEW_ICON = <svg {...iconProps}><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" /><circle cx="12" cy="12" r="3" /></svg>;
+const EDIT_ICON = <svg {...iconProps}><path d="M17 3a2.83 2.83 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z" /></svg>;
+
+function readSavedMessage() {
+  try {
+    return SAVED_MESSAGES[sessionStorage.getItem(TOAST_KEY)] || '';
+  } catch {
+    return '';
+  }
+}
+
+export default function Users({ onCreate, onView, onEdit }) {
   const { toast, showToast, hideToast } = useToast(2800);
   const [rows, setRows] = useState(() => loadUsers());
+  const [savedMessage] = useState(readSavedMessage);
   const [showFilter, setShowFilter] = useState(false);
 
   const [draftRoles, setDraftRoles] = useState([]);
@@ -21,16 +36,11 @@ export default function Users({ onCreate }) {
   const [draftDepartments, setDraftDepartments] = useState([]);
   const [applied, setApplied] = useState({ roles: [], status: '', departments: [] });
 
-  useEffect(() => { saveUsers(rows); }, [rows]);
-
   useEffect(() => {
-    try {
-      if (sessionStorage.getItem('loomwise-user-toast') === 'created') {
-        sessionStorage.removeItem('loomwise-user-toast');
-        showToast({ type: 'success', message: 'User created successfully' });
-      }
-    } catch { /* ignore */ }
-  }, [showToast]);
+    if (!savedMessage) return;
+    sessionStorage.removeItem(TOAST_KEY);
+    showToast({ type: 'success', message: savedMessage });
+  }, [savedMessage, showToast]);
 
   const refresh = () => { setRows(loadUsers()); showToast({ type: 'success', message: 'Users refreshed' }); };
 
@@ -38,7 +48,7 @@ export default function Users({ onCreate }) {
     return rows.filter((r) => {
       if (applied.roles.length > 0 && !applied.roles.includes(r.role)) return false;
       if (applied.status && r.status !== applied.status) return false;
-      if (applied.departments.length > 0 && !applied.departments.includes(r.department)) return false;
+      if (applied.departments.length > 0 && !r.departments.some((name) => applied.departments.includes(name))) return false;
       return true;
     });
   }, [rows, applied]);
@@ -61,13 +71,8 @@ export default function Users({ onCreate }) {
     setShowFilter(false);
   };
 
-  const toggleStatus = (row) => {
-    setRows((prev) => prev.map((r) => r.userId === row.userId ? { ...r, status: r.status === 'Active' ? 'Inactive' : 'Active', updatedBy: 'Admin' } : r));
-    showToast({ type: 'success', message: `User ${row.status === 'Active' ? 'deactivated' : 'activated'}` });
-  };
-
   const columns = useMemo(() => [
-    { key: 'userId', label: 'User ID', width: 120 },
+    { key: 'userId', label: 'User ID', width: 120, getSortValue: (row) => getUserNumber(row.userId) },
     { key: 'firstName', label: 'First Name', width: 150, render: (row) => <span className="rt-cell-text" title={row.firstName || '-'}>{row.firstName || '-'}</span> },
     { key: 'lastName', label: 'Last Name', width: 150, render: (row) => <span className="rt-cell-text" title={row.lastName || '-'}>{row.lastName || '-'}</span> },
     { key: 'email', label: 'Email', width: 240, render: (row) => <span className="rt-cell-text" title={row.email || '-'}>{row.email || '-'}</span> },
@@ -122,10 +127,12 @@ export default function Users({ onCreate }) {
         defaultPageSize={10}
         defaultSortKey="userId"
         defaultSortDir="desc"
-        getRowActions={(row) => [
-          { label: 'View', onClick: () => showToast({ type: 'warning', message: 'View is coming soon' }) },
-          { label: 'Edit', onClick: () => showToast({ type: 'warning', message: 'Edit is coming soon' }) },
-          { label: row.status === 'Active' ? 'Deactivate' : 'Activate', onClick: toggleStatus },
+        portalRowActions
+        closeRowMenuOnScroll
+        rowMenuClassName="users-row-menu"
+        getRowActions={() => [
+          { label: 'View', icon: VIEW_ICON, onClick: onView },
+          { label: 'Edit', icon: EDIT_ICON, onClick: onEdit },
         ]}
         minWidth={1400}
       />
@@ -146,7 +153,9 @@ export default function Users({ onCreate }) {
                   <MultiSelectDropdown
                     id="users-filter-roles"
                     label="Roles"
-                    options={ROLE_OPTIONS.map((v) => ({ value: v, label: v }))}
+                    className="user-select"
+                    menuClassName="user-menu"
+                    options={roleOptions}
                     value={draftRoles}
                     placeholder="Select Roles"
                     onChange={setDraftRoles}
@@ -163,7 +172,7 @@ export default function Users({ onCreate }) {
                     value={draftStatus}
                     placeholder="Select Status"
                     onChange={setDraftStatus}
-                    className="users-status-dd"
+                    className="users-status-dd user-select"
                     menuClassName="users-status-dd-menu"
                   />
                 </div>
@@ -172,7 +181,9 @@ export default function Users({ onCreate }) {
                   <MultiSelectDropdown
                     id="users-filter-dept"
                     label="Department"
-                    options={DEPARTMENT_OPTIONS.map((v) => ({ value: v, label: v }))}
+                    className="user-select"
+                    menuClassName="user-menu"
+                    options={USER_DEPARTMENT_OPTIONS}
                     value={draftDepartments}
                     placeholder="Select Department"
                     onChange={setDraftDepartments}
@@ -194,3 +205,4 @@ export default function Users({ onCreate }) {
     </div>
   );
 }
+

@@ -62,10 +62,11 @@ export default function DatePicker({ id, label, value, onChange, minDate = '', p
     const belowSpace = window.innerHeight - rect.bottom - 12;
     const aboveSpace = rect.top - 12;
     const openAbove = belowSpace < desiredHeight && aboveSpace > belowSpace;
-    const maxHeight = Math.max(220, Math.min(desiredHeight, openAbove ? aboveSpace : belowSpace));
+    const availableSpace = openAbove ? aboveSpace : belowSpace;
+    const maxHeight = Math.min(desiredHeight, window.innerHeight - 24, Math.max(160, availableSpace));
     setPosition({
       left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)),
-      top: openAbove ? Math.max(12, rect.top - maxHeight - 8) : rect.bottom + 8,
+      top: openAbove ? Math.max(12, rect.top - maxHeight - 8) : Math.min(rect.bottom + 8, window.innerHeight - maxHeight - 12),
       width,
       maxHeight,
     });

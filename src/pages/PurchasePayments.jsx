@@ -48,13 +48,25 @@ export default function PurchasePayments({ onCreate }) {
     showToast({ type: 'success', message: 'Payment deleted' });
   };
 
-  const columns = useMemo(() => [
-    { key: 'paymentNo', label: 'Payment No', width: 140 },
-    { key: 'poNumber', label: 'PO Number', width: 150 },
-    { key: 'clientName', label: 'Client Name', width: 220, render: (row) => <span className="pp-ellipsis" title={row.clientName || '-'}>{row.clientName || '-'}</span> },
-    { key: 'invoiceAmount', label: 'Invoice amount', width: 160, render: (row) => formatMoney(row.invoiceAmount), getSortValue: (row) => Number(row.invoiceAmount) || 0 },
-    { key: 'amountReceived', label: 'Amount received', width: 160, render: (row) => formatMoney(row.amountReceived), getSortValue: (row) => Number(row.amountReceived) || 0 },
-    { key: 'paymentDate', label: 'Payment Date', width: 150 },
+    const columns = useMemo(() => [
+    { key: 'paymentNo', label: 'Payment No', width: 140, render: (row) => row.paymentNo || '—' },
+    { key: 'poNumber', label: 'PO Number', width: 150, render: (row) => row.poNumber || '—' },
+    { key: 'clientName', label: 'Client Name', width: 220, render: (row) => <span className="pp-ellipsis" title={row.clientName || '—'}>{row.clientName || '—'}</span> },
+    {
+      key: 'invoiceAmount',
+      label: 'Invoice amount',
+      width: 160,
+      render: (row) => (row.invoiceAmount === '' || row.invoiceAmount === null || row.invoiceAmount === undefined ? '—' : formatMoney(row.invoiceAmount)),
+      getSortValue: (row) => Number(row.invoiceAmount) || 0,
+    },
+    {
+      key: 'amountReceived',
+      label: 'Amount received',
+      width: 160,
+      render: (row) => (row.amountReceived === '' || row.amountReceived === null || row.amountReceived === undefined ? '—' : formatMoney(row.amountReceived)),
+      getSortValue: (row) => Number(row.amountReceived) || 0,
+    },
+    { key: 'paymentDate', label: 'Payment Date', width: 150, render: (row) => row.paymentDate || '—' },
     { key: 'status', label: 'Status', width: 140, render: (row) => <StatusPill value={row.status} /> },
   ], []);
 

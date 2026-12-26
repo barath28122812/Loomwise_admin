@@ -16,7 +16,7 @@
 .sh-type-caret { color:#6B7280; transition:transform .15s ease; }
 .sh-type-caret--open { transform:rotate(180deg); }
 .sh-type-menu { position:absolute; top:calc(100% + 8px); left:0; min-width:220px; background:#fff; border:1px solid #E5E7EB; border-radius:12px; box-shadow:0 10px 24px rgba(17,24,39,0.12); padding:6px 0; z-index:60; }
-.sh-type-option { width:100%; border:none; background:transparent; padding:12px 16px; text-align:left; font-size:16px; font-family:var(--font-sans); color:#111827; cursor:pointer; display:block; }
+.sh-type-option { width:100%; border:none; background:transparent; padding:12px 16px; text-align:left; font-size:16px; font-family:var(--font-sans); color:#111827; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .sh-type-option:hover { background:#F9FAFB; }
 .sh-type-option--selected { background:#FFEDD5; color:#C2410C; font-weight:500; }
 
@@ -65,3 +65,4 @@
   .sh-filter-grid { grid-template-columns:1fr; }
   .sh-table .rt-search { width:100%; flex-basis:100%; }
 }
+\n.sh-type-option__tick{color:#C2410C;flex:0 0 auto;}\n.sh-type-option__label{min-width:0;}\n

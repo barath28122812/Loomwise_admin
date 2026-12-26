@@ -33,7 +33,7 @@ function CreatedByCell({ row }) {
 }
 
 function DesignRequestCell({ row }) {
-  const text = row.designRequest || '-';
+  const text = row.designRequest || '\u2014';
   return <span className="ql-ellipsis" title={text}>{text}</span>;
 }
 
@@ -67,6 +67,15 @@ export default function QuoteList({ onNewQuote }) {
   const [dateError, setDateError] = useState('');
 
   useEffect(() => { saveQuotes(rows); }, [rows]);
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('loomwise-quote-toast') === 'created') {
+        sessionStorage.removeItem('loomwise-quote-toast');
+        showToast({ type: 'success', message: 'Quote created successfully' });
+      }
+    } catch { /* ignore */ }
+  }, [showToast]);
 
   const refresh = () => {
     setRows(loadQuotes());
@@ -133,7 +142,7 @@ export default function QuoteList({ onNewQuote }) {
     { key: 'versionNo', label: 'Version No', width: 140 },
     { key: 'quoteType', label: 'Quote Type', width: 150 },
     { key: 'quoteSource', label: 'Quote Source', width: 220 },
-    { key: 'createdBy', label: 'Created By', width: 260, render: (row) => <CreatedByCell row={row} />, getSearchValue: (row) => `${row.createdBy} ${formatQuoteCreatedAt(row.createdAt)}`, getSortValue: (row) => row.createdAt || '' },
+    { key: 'createdBy', label: 'Created By', width: 260, render: (row) => <CreatedByCell row={row} />, getSearchValue: (row) => `${row.createdBy} ${formatQuoteCreatedAt(row.createdAt)}`, getSortValue: (row) => `${row.createdAt || ''}|${row.quoteNo || ''}` },
     { key: 'designRequest', label: 'Design Request', width: 260, render: (row) => <DesignRequestCell row={row} /> },
     { key: 'status', label: 'Status', width: 180, render: (row) => <StatusPill value={row.status} /> },
   ], []);

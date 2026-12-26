@@ -1,0 +1,43 @@
+.rview { border-top: 1px solid #E5E7EB; }
+.rview-module { border-bottom: 1px solid #E5E7EB; }
+.rview-module__row {
+  width: 100%; min-height: 64px; display:flex; align-items:center; justify-content:space-between; gap:16px;
+  padding: 0 8px 0 4px; background:#fff; border:none; cursor:pointer; text-align:left;
+  font-family: var(--font-sans);
+}
+.rview-module__row:hover { background:#F9FAFB; }
+.rview-module__name { font-size:16px; color:#374151; font-weight:500; }
+.rview-chevron { color:#6B7280; display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; flex:0 0 auto; }
+
+.rview-module__body { padding: 0 0 8px 24px; }
+.rview-sub { border-top: 1px solid #F3F4F6; }
+.rview-sub__row {
+  width:100%; min-height:56px; display:flex; align-items:center; justify-content:space-between; gap:16px;
+  padding: 10px 8px; background:#fff; border:none; cursor:pointer; text-align:left; font-family:var(--font-sans);
+}
+.rview-sub__row:hover { background:#F9FAFB; }
+.rview-sub__name { font-size:15px; color:#4B5563; font-weight:500; line-height:1.4; }
+.rview-sub__right { display:flex; align-items:center; gap:14px; margin-left:auto; }
+.rview-pill {
+  display:inline-flex; align-items:center; padding:8px 14px; border-radius:8px;
+  background:#EFF6FF; color:#3B82F6; font-size:13px; font-weight:500; line-height:1.4; white-space:nowrap;
+}
+
+.rview-screens { padding: 0 8px 12px 28px; display:grid; gap:0; }
+.rview-screen {
+  min-height:48px; display:flex; align-items:flex-start; justify-content:space-between; gap:16px;
+  padding:10px 0; border-bottom:1px solid #F8FAFC;
+}
+.rview-screen:last-child { border-bottom:none; }
+.rview-screen__name { font-size:14px; color:#374151; font-weight:500; min-width:180px; }
+.rview-screen__perms { font-size:14px; color:#6B7280; text-align:right; line-height:1.5; }
+
+@media (max-width: 768px) {
+  .rview-module__body { padding-left: 8px; }
+  .rview-sub__row { flex-wrap:wrap; align-items:flex-start; }
+  .rview-sub__right { width:100%; justify-content:space-between; }
+  .rview-pill { white-space:normal; }
+  .rview-screen { flex-direction:column; gap:4px; }
+  .rview-screen__perms { text-align:left; }
+  .rview-screens { padding-left: 10px; }
+}

@@ -30,6 +30,16 @@ const STATUS_OPTIONS = [
 ];
 
 const ACTION_REQUIRED = new Set(['Draft', 'Pending Acceptance', 'Pending Approval', 'Pending Review', 'Awaiting Payment', 'Hold']);
+const DASH = '\u2014';
+
+function displayValue(value) {
+  return value == null || String(value).trim() === '' ? DASH : value;
+}
+
+function TextCell({ value }) {
+  const text = displayValue(value);
+  return <span className="ol-ellipsis" title={String(text)}>{text}</span>;
+}
 
 function StatusPill({ value }) {
   const v = String(value || '');
@@ -69,6 +79,15 @@ export default function OrderList({ onNewOrder }) {
   const [dateError, setDateError] = useState('');
 
   useEffect(() => { saveOrders(rows); }, [rows]);
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('loomwise-order-toast') === 'created') {
+        sessionStorage.removeItem('loomwise-order-toast');
+        showToast({ type: 'success', message: 'Order created successfully' });
+      }
+    } catch { /* ignore */ }
+  }, [showToast]);
 
   const refresh = () => {
     setRows(loadOrders());
@@ -123,11 +142,11 @@ export default function OrderList({ onNewOrder }) {
 
   const columns = useMemo(() => [
     { key: 'orderId', label: 'Order ID', width: 140 },
-    { key: 'orderType', label: 'Order Type', width: 130 },
-    { key: 'quoteReferenceNumber', label: 'Quote Reference Number', width: 220 },
-    { key: 'distributor', label: 'Distributor', width: 170 },
-    { key: 'clientName', label: 'Client Name', width: 190, sortable: false },
-    { key: 'designRequest', label: 'Design Request', width: 260, sortable: false, render: (row) => <span className="ol-ellipsis" title={row.designRequest || '-'}>{row.designRequest || '-'}</span> },
+    { key: 'orderType', label: 'Order Type', width: 130, render: (row) => <TextCell value={row.orderType} /> },
+    { key: 'quoteReferenceNumber', label: 'Quote Reference Number', width: 220, render: (row) => <TextCell value={row.quoteReferenceNumber} /> },
+    { key: 'distributor', label: 'Distributor', width: 170, render: (row) => <TextCell value={row.distributor} /> },
+    { key: 'clientName', label: 'Client Name', width: 190, sortable: false, render: (row) => <TextCell value={row.clientName} /> },
+    { key: 'designRequest', label: 'Design Request Id', width: 260, sortable: false, render: (row) => <TextCell value={row.designRequest || row.designRequestId} /> },
     { key: 'status', label: 'Status', width: 180, sortable: false, render: (row) => <StatusPill value={row.status} /> },
   ], []);
 

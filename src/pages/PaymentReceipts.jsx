@@ -8,7 +8,15 @@ import './PaymentReceipts.css';
 
 const STATUS_OPTIONS = ['Paid', 'Pending', 'Cancelled'];
 
-export default function PaymentReceipts({ onCreate }) {
+function ViewIcon() {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>;
+}
+
+function display(value) {
+  return value == null || String(value).trim() === '' ? '-' : String(value);
+}
+
+export default function PaymentReceipts({ onCreate, onView }) {
   const { toast, showToast, hideToast } = useToast(2800);
   const [rows, setRows] = useState(() => loadPaymentReceipts());
   const [showFilter, setShowFilter] = useState(false);
@@ -23,8 +31,8 @@ export default function PaymentReceipts({ onCreate }) {
         sessionStorage.removeItem('loomwise-payment-receipt-toast');
         showToast({ type: 'success', message: 'Payment receipt created successfully' });
       }
-    } catch {
-      // ignore
+    } catch (error) {
+      console.error('Unable to read the payment receipt success message.', error);
     }
   }, [showToast]);
 
@@ -36,20 +44,14 @@ export default function PaymentReceipts({ onCreate }) {
   const applyFilter = () => { setAppliedStatus(draftStatus); setShowFilter(false); };
   const resetFilter = () => { setDraftStatus(''); setAppliedStatus(''); setShowFilter(false); };
 
-  const onDelete = (row) => {
-    if (!window.confirm(`Delete payment receipt ${row.paymentId}?`)) return;
-    setRows((prev) => prev.filter((r) => r.paymentId !== row.paymentId));
-    showToast({ type: 'success', message: 'Payment receipt deleted' });
-  };
-
   const columns = useMemo(() => [
-    { key: 'paymentId', label: 'Payment Id', width: 150 },
-    { key: 'paymentType', label: 'Payment Type', width: 150, render: (row) => <span className="rt-cell-text" title={String(row.paymentType || '').toUpperCase()}>{String(row.paymentType || '-').toUpperCase()}</span> },
-    { key: 'orderNo', label: 'Order No', width: 150 },
-    { key: 'paymentAgainst', label: 'Payment Against', width: 200, render: (row) => <span className="rt-cell-text" title={row.paymentAgainst || '-'}>{row.paymentAgainst || '-'}</span> },
-    { key: 'orderTotal', label: 'Order Total', width: 150, render: (row) => formatMoney(row.orderTotal), getSortValue: (row) => Number(row.orderTotal) || 0 },
-    { key: 'distributorName', label: 'Distributor Name', width: 240, render: (row) => <span className="rt-cell-text" title={row.distributorName || '-'}>{row.distributorName || '-'}</span> },
-    { key: 'paymentSource', label: 'Payment Source', width: 170, render: (row) => <span className="rt-cell-text" title={row.paymentSource || '-'}>{row.paymentSource || '-'}</span> },
+    { key: 'paymentId', label: 'Payment Id', width: 150, render: (row) => display(row.paymentId) },
+    { key: 'paymentType', label: 'Payment Type', width: 150, render: (row) => <span className="rt-cell-text" title={display(row.paymentType).toUpperCase()}>{display(row.paymentType).toUpperCase()}</span> },
+    { key: 'orderNo', label: 'Order No', width: 150, render: (row) => display(row.orderNo) },
+    { key: 'paymentAgainst', label: 'Payment Against', width: 200, render: (row) => <span className="rt-cell-text" title={display(row.paymentAgainst)}>{display(row.paymentAgainst)}</span> },
+    { key: 'orderTotal', label: 'Order Total', width: 150, render: (row) => row.orderTotal == null || String(row.orderTotal).trim() === '' ? '-' : formatMoney(row.orderTotal), getSortValue: (row) => Number(row.orderTotal) || 0 },
+    { key: 'distributorName', label: 'Distributor Name', width: 240, render: (row) => <span className="rt-cell-text" title={display(row.distributorName)}>{display(row.distributorName)}</span> },
+    { key: 'paymentSource', label: 'Payment Source', width: 170, render: (row) => <span className="rt-cell-text" title={display(row.paymentSource)}>{display(row.paymentSource)}</span> },
   ], []);
 
   return (
@@ -98,10 +100,9 @@ export default function PaymentReceipts({ onCreate }) {
         defaultSortKey="paymentId"
         defaultSortDir="desc"
         getRowActions={(row) => [
-          { label: 'View', onClick: () => showToast({ type: 'warning', message: 'View is coming soon' }) },
-          { label: 'Edit', onClick: () => showToast({ type: 'warning', message: 'Edit is coming soon' }) },
-          { label: 'Delete', danger: true, onClick: onDelete },
+          { label: 'View', icon: <ViewIcon />, onClick: () => onView(row) },
         ]}
+        portalRowActions
         minWidth={1280}
       />
 

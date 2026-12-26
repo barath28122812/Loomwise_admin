@@ -2,30 +2,21 @@
 import RecordsTable from '../components/RecordsTable';
 import Dropdown from '../components/Dropdown';
 import Toast, { useToast } from '../components/Toast';
-import { loadProcessFlows, saveProcessFlows } from '../data/processFlows';
+import { formatAuditBy, loadProcessFlows, saveProcessFlows } from '../data/processFlows';
 import '../components/FilterModal.css';
 import './ProcessFlow.css';
 
 const STATUS_OPTIONS = ['Active', 'Inactive'];
 
-function formatBy(name, iso) {
-  const safeName = name || '-';
-  if (!iso) return safeName;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return safeName;
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const yyyy = d.getFullYear();
-  let hours = d.getHours();
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-  hours = hours % 12;
-  if (hours === 0) hours = 12;
-  const hh = String(hours).padStart(2, '0');
-  const min = String(d.getMinutes()).padStart(2, '0');
-  return `${safeName} • ${mm}/${dd}/${yyyy} ${hh}:${min}`;
+function Icon({ name }) {
+  const common = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '1.8', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
+  if (name === 'view') return <svg {...common}><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" /><circle cx="12" cy="12" r="3" /></svg>;
+  if (name === 'edit') return <svg {...common}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" /></svg>;
+  if (name === 'clone') return <svg {...common}><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>;
+  return null;
 }
 
-export default function ProcessFlow({ onCreate }) {
+export default function ProcessFlow({ onCreate, onView, onEdit, onClone }) {
   const { toast, showToast, hideToast } = useToast(2800);
   const [rows, setRows] = useState(() => loadProcessFlows());
   const [showFilter, setShowFilter] = useState(false);
@@ -36,9 +27,14 @@ export default function ProcessFlow({ onCreate }) {
 
   useEffect(() => {
     try {
-      if (sessionStorage.getItem('loomwise-process-flow-toast') === 'created') {
+      const flag = sessionStorage.getItem('loomwise-process-flow-toast');
+      if (flag) {
         sessionStorage.removeItem('loomwise-process-flow-toast');
-        showToast({ type: 'success', message: 'Process flow created successfully' });
+        const msg = flag === 'created' ? 'Process flow created successfully'
+          : flag === 'updated' ? 'Process flow updated successfully'
+          : flag === 'cloned' ? 'Process flow cloned successfully'
+          : '';
+        if (msg) showToast({ type: 'success', message: msg });
       }
     } catch { /* ignore */ }
   }, [showToast]);
@@ -51,17 +47,12 @@ export default function ProcessFlow({ onCreate }) {
   const applyFilter = () => { setAppliedStatus(draftStatus); setShowFilter(false); };
   const resetFilter = () => { setDraftStatus(''); setAppliedStatus(''); setShowFilter(false); };
 
-  const toggleStatus = (row) => {
-    setRows((prev) => prev.map((r) => r.processId === row.processId ? { ...r, status: r.status === 'Active' ? 'Inactive' : 'Active' } : r));
-    showToast({ type: 'success', message: `Process flow ${row.status === 'Active' ? 'deactivated' : 'activated'}` });
-  };
-
   const columns = useMemo(() => [
     { key: 'processId', label: 'Process Id', width: 140, render: (row) => <span className="rt-cell-text" title={row.processId || '-'}>{row.processId || '-'}</span> },
-    { key: 'processName', label: 'Process Name', width: 240, render: (row) => <span className="rt-cell-text" title={row.processName || '-'}>{row.processName || '-'}</span> },
-    { key: 'noOfSteps', label: 'No of Steps', width: 140, render: (row) => <span className="rt-cell-text" title={String(row.noOfSteps ?? 0)}>{row.noOfSteps ?? 0}</span>, getSortValue: (row) => Number(row.noOfSteps) || 0 },
-    { key: 'createdBy', label: 'Created By', width: 260, render: (row) => <span className="pf-by" title={formatBy(row.createdBy, row.createdAt)}>{formatBy(row.createdBy, row.createdAt)}</span>, getSortValue: (row) => row.createdAt || '' },
-    { key: 'updatedBy', label: 'Updated By', width: 260, render: (row) => <span className="pf-by" title={formatBy(row.updatedBy, row.updatedAt)}>{formatBy(row.updatedBy, row.updatedAt)}</span>, getSortValue: (row) => row.updatedAt || '' },
+    { key: 'processName', label: 'Process Name', width: 260, render: (row) => <span className="rt-cell-text" title={row.processName || '-'}>{row.processName || '-'}</span> },
+    { key: 'noOfSteps', label: 'No of Steps', width: 140, render: (row) => <span className="rt-cell-text">{Array.isArray(row.steps) ? row.steps.length : (Number(row.noOfSteps) || 0)}</span>, getSortValue: (row) => Array.isArray(row.steps) ? row.steps.length : (Number(row.noOfSteps) || 0) },
+    { key: 'createdBy', label: 'Created By', width: 300, render: (row) => <span className="pf-by" title={formatAuditBy(row.createdBy, row.createdAt)}>{formatAuditBy(row.createdBy, row.createdAt)}</span>, getSortValue: (row) => row.createdAt || '' },
+    { key: 'updatedBy', label: 'Updated By', width: 300, render: (row) => <span className="pf-by" title={formatAuditBy(row.updatedBy, row.updatedAt)}>{formatAuditBy(row.updatedBy, row.updatedAt)}</span>, getSortValue: (row) => row.updatedAt || '' },
   ], []);
 
   return (
@@ -105,10 +96,11 @@ export default function ProcessFlow({ onCreate }) {
         defaultPageSize={10}
         defaultSortKey="processId"
         defaultSortDir="asc"
+        portalRowActions={true}
         getRowActions={(row) => [
-          { label: 'View', onClick: () => showToast({ type: 'warning', message: 'View is coming soon' }) },
-          { label: 'Edit', onClick: () => showToast({ type: 'warning', message: 'Edit is coming soon' }) },
-          { label: row.status === 'Active' ? 'Deactivate' : 'Activate', onClick: toggleStatus },
+          { label: 'View', icon: <Icon name="view" />, onClick: () => onView && onView(row) },
+          { label: 'Edit', icon: <Icon name="edit" />, onClick: () => onEdit && onEdit(row) },
+          { label: 'Clone', icon: <Icon name="clone" />, onClick: () => onClone && onClone(row) },
         ]}
         minWidth={1100}
       />

@@ -52,6 +52,15 @@ export function saveQuotes(rows) {
   localStorage.setItem(QUOTES_STORAGE_KEY, JSON.stringify(rows));
 }
 
+export async function createQuote(record) {
+  // Give the saving state a moment to render before persisting.
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const rows = loadQuotes();
+  const saved = { ...record, quoteNo: getNextQuoteNo(rows) };
+  saveQuotes([saved, ...rows]);
+  return saved;
+}
+
 export function getNextQuoteNo(rows) {
   let max = 900; // so next after 902 in seed is 903; but handle general
   for (const row of rows || []) {

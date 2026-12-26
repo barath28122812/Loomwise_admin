@@ -17,9 +17,26 @@
   --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
   --shadow-md: 0 4px 10px rgba(0,0,0,0.06);
   --shadow-lg: 0 10px 25px rgba(0,0,0,0.08);
-  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Poppins", sans-serif;
+  --font-page-title: 24px;
+  --font-record-badge: 13px;
+  --font-breadcrumb: 18px;
+  --font-tabs: 16px;
+  --font-section-title: 18px;
+  --font-form-label: 14px;
+  --font-control: 14px;
+  --font-table-header: 14px;
+  --font-table-cell: 14px;
+  --font-button: 14px;
+  --font-search: 16px;
+  --font-sidebar: 15px;
+  --font-sidebar-submenu: 14px;
+  --font-profile: 14px;
+  --font-profile-role: 12px;
+  --font-error: 12px;
   --sidebar-width: 280px;
-  --sidebar-collapsed-width: 72px;
+  --sidebar-expanded-width: 310px;
+  --sidebar-collapsed-width: 70px;
   --topbar-height: 64px;
 }
 
@@ -41,6 +58,13 @@ body {
   background: var(--color-bg);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 a {

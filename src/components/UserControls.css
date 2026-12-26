@@ -1,0 +1,33 @@
+/* Blue dropdown styling for the user pages. Menus render in document.body, so they need their own class. */
+.app-shell__content .user-select .lw-dropdown__trigger,
+.app-shell__content .user-select .lw-msd__trigger {
+  min-height:40px; border:1px solid #D1D5DB; border-radius:11px; padding:0 42px 0 16px; box-shadow:none; color:#111827; font-weight:400;
+}
+.app-shell__content .user-select .lw-msd__trigger { padding-top:4px; padding-bottom:4px; }
+.app-shell__content .user-select .lw-dropdown__trigger:is(:hover, :focus-visible),
+.app-shell__content .user-select .lw-msd__trigger:is(:hover, :focus-visible) { border-color:#0A2BCB; }
+.app-shell__content .user-select .lw-dropdown__trigger--open,
+.app-shell__content .user-select .lw-msd__trigger--open { border-color:#0A2BCB; box-shadow:0 0 0 3px rgba(10,43,203,0.10); }
+.app-shell__content .user-select--err .lw-dropdown__trigger,
+.app-shell__content .user-select--err .lw-msd__trigger { border-color:#EF4444; }
+.user-select .lw-dropdown__placeholder, .user-select .lw-msd__placeholder { color:#9CA3AF; padding:0; }
+.user-select .lw-dropdown__chevron, .user-select .lw-msd__chevron { color:#3B4FE0; }
+.user-select .lw-msd__chips { gap:6px; }
+.user-select .lw-msd__chip { min-height:26px; padding:2px 8px; border-radius:999px; background:#E8EBFD; color:#1D37C9; }
+.user-select .lw-msd__chip-remove { color:#1D37C9; }
+.user-select .lw-msd__chip-remove:hover { background:rgba(29,55,201,0.12); }
+
+.user-menu :is(input, button, span, div) { font-size:14px !important; }
+.user-menu input:focus { border-color:#0A2BCB; box-shadow:0 0 0 2px rgba(10,43,203,0.12); outline:none; }
+/* Fixed height keeps a menu that opens upwards attached to its field while the search narrows the list. */
+.user-menu.lw-dropdown-menu { height:360px; grid-template-rows:52px minmax(0,1fr); padding-bottom:6px; }
+.user-menu.lw-msd-menu { height:360px; }
+.user-menu.ccp-menu { height:360px; }
+.user-menu .lw-dropdown-menu__scroll { display:none; }
+.user-menu .lw-dropdown-menu__search { margin-top:8px; }
+.user-menu .lw-dropdown-menu__options { scrollbar-color:#CBD5E1 #F8FAFC; }
+.user-menu .lw-msd-menu__clear { color:#0A2BCB; }
+.user-menu :is(.lw-dropdown-menu__option, .lw-msd-menu__option, .ccp-menu__item):is(:hover, :focus-visible) { background:#F3F4FE; color:#111827; }
+.user-menu :is(.lw-dropdown-menu__option--selected, .lw-msd-menu__option--selected, .ccp-menu__item--selected) { background:#E8EBFD; color:#1D37C9; }
+.user-menu .lw-dropdown-menu__option--selected svg { color:#0A2BCB; }
+.user-menu .lw-msd-menu__check--on { background:#0A2BCB; border-color:#0A2BCB; }

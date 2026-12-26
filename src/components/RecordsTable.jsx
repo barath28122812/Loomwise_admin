@@ -69,6 +69,9 @@ export default function RecordsTable({
   defaultSortDir = 'asc',
   columnSettings,
   portalRowActions = false,
+  closeRowMenuOnScroll = false,
+  rowMenuClassName = '',
+  rowMenuHeight = 0,
   expandable = false,
   renderExpandedRow,
   className = '',
@@ -110,7 +113,8 @@ export default function RecordsTable({
 
   useEffect(() => {
     const onDocDown = (e) => {
-      if (colsMenuRef.current && !colsMenuRef.current.contains(e.target)) setShowColsMenu(false);
+      // The "Customize Columns" popup is outside the table header and closes itself.
+      if (colsMenuRef.current && !colsMenuRef.current.contains(e.target) && !e.target.closest?.('.rt-columns-modal, .cf-overlay')) setShowColsMenu(false);
       if (rowMenuRef.current && !rowMenuRef.current.contains(e.target)
         && rowMenuAnchorRef.current && !rowMenuAnchorRef.current.contains(e.target)) {
         setOpenRowMenu(null);
@@ -129,6 +133,17 @@ export default function RecordsTable({
       document.removeEventListener('keydown', onKeyDown);
     };
   }, []);
+
+  useEffect(() => {
+    if (!closeRowMenuOnScroll || !openRowMenu) return undefined;
+    const close = () => setOpenRowMenu(null);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [closeRowMenuOnScroll, openRowMenu]);
 
   useEffect(() => {
     // Keep visible columns in sync when column definitions change.
@@ -224,8 +239,12 @@ export default function RecordsTable({
       return;
     }
     const rect = button.getBoundingClientRect();
+    // With a known menu height, open above the button when there is no room below it.
+    const openAbove = rowMenuHeight > 0 && rect.bottom + 6 + rowMenuHeight > window.innerHeight;
     setRowMenuPosition({
-      top: Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - 100)),
+      top: openAbove
+        ? Math.max(8, rect.top - 6 - rowMenuHeight)
+        : Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - 100)),
       left: Math.max(8, rect.right - 156),
     });
     rowMenuAnchorRef.current = button;
@@ -454,7 +473,8 @@ export default function RecordsTable({
                                   action.onClick(row);
                                 }}
                               >
-                                {action.label}
+                                {action.icon ? <span className="rt-row-menu__icon" aria-hidden="true">{action.icon}</span> : null}
+                                <span>{action.label}</span>
                               </button>
                             ))}
                           </div>
@@ -521,7 +541,8 @@ export default function RecordsTable({
                             action.onClick(row);
                           }}
                         >
-                          {action.label}
+                          {action.icon ? <span className="rt-row-menu__icon" aria-hidden="true">{action.icon}</span> : null}
+                          <span>{action.label}</span>
                         </button>
                       ))}
                     </div>
@@ -585,7 +606,7 @@ export default function RecordsTable({
         const activeRow = pagedRows.find((row, index) => String(getKey(row, index)) === rowKeyValue);
         const actions = activeRow && typeof getRowActions === 'function' ? getRowActions(activeRow) : [];
         return (
-          <div className="rt-row-menu rt-row-menu--portal" role="menu" ref={rowMenuRef} style={rowMenuPosition}>
+          <div className={`rt-row-menu rt-row-menu--portal${rowMenuClassName ? ` ${rowMenuClassName}` : ''}`} role="menu" ref={rowMenuRef} style={rowMenuPosition}>
             {actions.map((action) => (
               <button
                 key={action.label}
@@ -597,7 +618,8 @@ export default function RecordsTable({
                   action.onClick(activeRow);
                 }}
               >
-                {action.label}
+                {action.icon ? <span className="rt-row-menu__icon" aria-hidden="true">{action.icon}</span> : null}
+                <span>{action.label}</span>
               </button>
             ))}
           </div>

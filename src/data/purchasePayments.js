@@ -16,11 +16,12 @@ export function savePurchasePayments(rows) {
 }
 
 export function getNextPurchasePaymentNo(rows) {
-  let max = 0;
+  let max = 29;
   for (const row of rows || []) {
     const m = String(row.paymentNo || '').match(/^PP(\d+)$/i);
     if (m) max = Math.max(max, Number(m[1]));
   }
+  if (max < 29) max = 29;
   return `PP${max + 1}`;
 }
 

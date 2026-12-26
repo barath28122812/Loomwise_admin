@@ -1,7 +1,7 @@
-﻿import { useState } from 'react';
+﻿import { useRef, useState } from 'react';
 import Toast, { useToast } from '../components/Toast';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { loadProcessFlows, saveProcessFlows, getNextProcessId } from '../data/processFlows';
+import { getNextProcessId, loadProcessFlows, saveProcessFlows } from '../data/processFlows';
 import './CreateProcessFlow.css';
 
 export default function CreateProcessFlow({ onBack, onSaved }) {
@@ -10,9 +10,11 @@ export default function CreateProcessFlow({ onBack, onSaved }) {
   const [processId] = useState(() => getNextProcessId(loadProcessFlows()));
   const [processName, setProcessName] = useState('');
   const [nameError, setNameError] = useState('');
+  const savingRef = useRef(false);
 
   const onSave = () => {
-    const trimmed = processName.trim();
+    if (savingRef.current) return;
+    const trimmed = processName.trim().replace(/\s+/g, ' ');
     if (!trimmed) {
       setNameError('Process Name is required.');
       return;
@@ -20,13 +22,15 @@ export default function CreateProcessFlow({ onBack, onSaved }) {
     const rows = loadProcessFlows();
     const exists = rows.some((r) => String(r.processName || '').trim().toLowerCase() === trimmed.toLowerCase());
     if (exists) {
-      setNameError('Process Name already exists.');
+      setNameError('Process name already exists.');
       return;
     }
+    savingRef.current = true;
     const now = new Date().toISOString();
-    const actor = user?.email || 'Admin';
+    const actor = user?.email || user?.name || 'Admin';
+    const finalId = getNextProcessId(rows);
     const record = {
-      processId,
+      processId: finalId,
       processName: trimmed,
       noOfSteps: 0,
       status: 'Active',
@@ -34,6 +38,7 @@ export default function CreateProcessFlow({ onBack, onSaved }) {
       createdAt: now,
       updatedBy: actor,
       updatedAt: now,
+      steps: [],
     };
     saveProcessFlows([record, ...rows]);
     try { sessionStorage.setItem('loomwise-process-flow-toast', 'created'); } catch { /* ignore */ }

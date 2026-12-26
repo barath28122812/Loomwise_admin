@@ -1,5 +1,6 @@
 .app-shell {
   min-height: 100vh;
+  min-width: 0;
   display: flex;
   background: #F4F6F8;
 }
@@ -14,14 +15,14 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  margin-left: 152px; /* 24 + 88 + 40 */
+  margin-left: 120px;
   padding-top: 24px;
   padding-right: 24px;
   transition: margin-left 250ms ease;
 }
 
 .app-shell__main--sidebar-expanded {
-  margin-left: 364px; /* 24 + 300 + 40 */
+  margin-left: 364px;
 }
 
 .app-shell__topbar-row {
@@ -52,6 +53,7 @@
 .app-shell__content {
   padding: 24px 0 24px 0;
   flex: 1;
+  min-width: 0;
 }
 
 .app-shell__backdrop {
@@ -59,10 +61,10 @@
 }
 
 /* Tablet: collapsed icon-only sidebar visible */
-@media (min-width: 640px) and (max-width: 1023px) {
+@media (min-width: 768px) and (max-width: 1023px) {
   .app-shell__main,
   .app-shell__main--sidebar-expanded {
-    margin-left: 120px; /* 16 + 88 + 16 */
+    margin-left: 102px;
     padding: 16px 16px 0 0;
     transition: none;
   }
@@ -70,7 +72,7 @@
 }
 
 /* Mobile: sidebar hidden, hamburger opens drawer */
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   .app-shell__main,
   .app-shell__main--sidebar-expanded {
     margin-left: 0;

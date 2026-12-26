@@ -1,10 +1,17 @@
-﻿import { useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useMemo, useRef, useState } from 'react';
 import Dropdown from '../components/Dropdown';
 import DatePicker from '../components/DatePicker';
 import Toast, { useToast } from '../components/Toast';
-import { DISTRIBUTORS } from '../data/distributors';
+import {
+  QUOTE_DISTRIBUTORS,
+  QUOTE_PAYMENT_TERMS,
+  QUOTE_COUNTRIES,
+  QUOTE_EXPIRES_AFTER,
+  QUOTE_ESTIMATED_DELIVERY,
+} from '../data/quoteOptions';
+import { getQuoteStatesForCountry, getQuoteCitiesForState } from '../data/quoteLocationData';
 import { loadQuotes } from '../data/quotes';
-import { loadOrders, saveOrders, getNextOrderId } from '../data/orders';
+import { loadOrders, createOrder, getNextOrderId } from '../data/orders';
 import './CreateOrder.css';
 
 const STEPS = [
@@ -14,22 +21,24 @@ const STEPS = [
   { slug: 'proforma-invoice', label: 'Proforma Invoice' },
 ];
 
-const PAYMENT_TERMS = ['Net 15', 'Net 30', 'Net 45', 'Net 60', 'Advance'];
-
-const COUNTRY_STATE_CITY = {
-  India: { 'Tamil Nadu': ['Coimbatore', 'Chennai', 'Tiruppur'], Karnataka: ['Bengaluru', 'Mysuru'], Maharashtra: ['Mumbai', 'Pune'] },
-  'United States': { California: ['Los Angeles', 'San Francisco'], Texas: ['Austin', 'Dallas'], 'New York': ['New York City', 'Buffalo'] },
-  'United Kingdom': { England: ['London', 'Manchester'], Scotland: ['Edinburgh', 'Glasgow'] },
+const REQUIRED_LABELS = {
+  distributorId: 'Distributor Name',
+  contactName: 'Contact POC Name',
+  quoteNumber: 'Quote Number',
+  billingCountry: 'Country',
+  billingState: 'State',
+  billingCity: 'City',
+  billingAddress1: 'Address Line 1',
+  billingZipcode: 'Zipcode',
+  shippingCountry: 'Country',
+  shippingState: 'State',
+  shippingCity: 'City',
+  shippingAddress1: 'Address Line 1',
+  shippingZipcode: 'Zipcode',
 };
 
-const DISTRIBUTOR_DETAILS = {
-  'CNT001': { contacts: ['ASB Vendor Relations'], address1: '12 Market Street', address2: '', country: 'United States', state: 'California', city: 'Los Angeles', zipcode: '90001' },
-  'CNT003': { contacts: ['Bill Prady'], address1: '44 Sunset Blvd', address2: 'Suite 5', country: 'United States', state: 'California', city: 'Los Angeles', zipcode: '90028' },
-};
-function detailsForDistributor(id, name) {
-  if (DISTRIBUTOR_DETAILS[id]) return DISTRIBUTOR_DETAILS[id];
-  return { contacts: [name || 'Primary Contact'], address1: '', address2: '', country: '', state: '', city: '', zipcode: '' };
-}
+const toOptions = (values) => values.map((v) => ({ value: v, label: v }));
+const EMPTY_ADDRESS = { country: '', state: '', city: '', address1: '', address2: '', zipcode: '' };
 
 function toIso(d) {
   const y = d.getFullYear();
@@ -48,12 +57,23 @@ const fileIcon = (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" st
 const uploadIcon = (<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>);
 const checkIcon = (<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>);
 
+function clearShippingErrors(prev) {
+  const next = { ...prev };
+  Object.keys(REQUIRED_LABELS).forEach((key) => {
+    if (key.startsWith('shipping')) next[key] = '';
+  });
+  return next;
+}
+
 export default function CreateOrder({ step, onStepChange, onBack, onSaved }) {
   const { toast, showToast, hideToast } = useToast(2800);
   const fileRef = useRef(null);
+  const savingRef = useRef(false);
   const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
-  const [orderId] = useState(() => getNextOrderId(loadOrders()));
+  const [orderId, setOrderId] = useState(() => getNextOrderId(loadOrders()));
   const [distributorId, setDistributorId] = useState('');
   const [contactName, setContactName] = useState('');
   const [quoteNumber, setQuoteNumber] = useState('');
@@ -70,15 +90,17 @@ export default function CreateOrder({ step, onStepChange, onBack, onSaved }) {
 
   const [paymentTerms, setPaymentTerms] = useState('');
 
-  const [billing, setBilling] = useState({ country: '', state: '', city: '', address1: '', address2: '', zipcode: '' });
+  const [billing, setBilling] = useState({ ...EMPTY_ADDRESS });
   const [sameAddress, setSameAddress] = useState(true);
-  const [shipping, setShipping] = useState({ country: '', state: '', city: '', address1: '', address2: '', zipcode: '' });
+  const [shipping, setShipping] = useState({ ...EMPTY_ADDRESS });
 
   const quotes = useMemo(() => loadQuotes(), []);
-  const distributorOptions = useMemo(() => DISTRIBUTORS.map((d) => ({ value: d.id, label: d.label || `${d.name} (${d.id})` })), []);
-  const selectedDistributor = DISTRIBUTORS.find((d) => d.id === distributorId);
-  const distributorDetails = detailsForDistributor(distributorId, selectedDistributor?.name);
-  const contactOptions = (distributorDetails.contacts || []).map((c) => ({ value: c, label: c }));
+  const distributorOptions = useMemo(
+    () => QUOTE_DISTRIBUTORS.map((d) => ({ value: d.email, label: d.label })),
+    [],
+  );
+  const selectedDistributor = QUOTE_DISTRIBUTORS.find((d) => d.email === distributorId);
+  const contactOptions = selectedDistributor ? toOptions([selectedDistributor.name]) : [];
 
   const quoteOptions = useMemo(() => {
     if (!distributorId) return [];
@@ -87,21 +109,26 @@ export default function CreateOrder({ step, onStepChange, onBack, onSaved }) {
     return list.map((q) => ({ value: q.quoteNo, label: `${q.quoteNo} (${q.versionNo || 'V1'})` }));
   }, [distributorId, quotes, selectedDistributor?.name]);
 
-  const countryOptions = Object.keys(COUNTRY_STATE_CITY).map((c) => ({ value: c, label: c }));
-  const stateOptionsFor = (country) => country ? Object.keys(COUNTRY_STATE_CITY[country] || {}).map((s) => ({ value: s, label: s })) : [];
-  const cityOptionsFor = (country, state) => country && state ? ((COUNTRY_STATE_CITY[country] || {})[state] || []).map((c) => ({ value: c, label: c })) : [];
+  const countryOptions = useMemo(() => toOptions(QUOTE_COUNTRIES), []);
+  const stateOptionsFor = (country) => toOptions(country ? getQuoteStatesForCountry(country) : []);
+  const cityOptionsFor = (country, state) => toOptions(country && state ? getQuoteCitiesForState(country, state) : []);
 
-  const onDistributorChange = (id) => {
-    setDistributorId(id);
-    const d = DISTRIBUTORS.find((x) => x.id === id);
-    const det = detailsForDistributor(id, d?.name);
+  const onDistributorChange = (email) => {
+    setDistributorId(email);
     setContactName('');
     setQuoteNumber('');
+    setQuoteCreatedOn('');
+    setQuoteExpiresAfter('');
+    setQuoteDueDate('');
+    setCustomerPo('');
+    setCustomerPoDate('');
+    setEstimatedDelivery('');
+    setEstimatedDeliveryDate('');
+    setQuoteSource('');
     setPaymentTerms('');
-    const nextBilling = { country: det.country || '', state: det.state || '', city: det.city || '', address1: det.address1 || '', address2: det.address2 || '', zipcode: det.zipcode || '' };
-    setBilling(nextBilling);
-    setShipping(sameAddress ? nextBilling : { country: '', state: '', city: '', address1: '', address2: '', zipcode: '' });
-    setErrors((p) => ({ ...p, distributorId: '', contactName: '', quoteNumber: '' }));
+    setBilling({ ...EMPTY_ADDRESS });
+    setShipping({ ...EMPTY_ADDRESS });
+    setErrors((p) => ({ ...p, distributorId: '', contactName: '', quoteNumber: '', ...clearShippingErrors({}) }));
   };
 
   const onQuoteChange = (no) => {
@@ -117,14 +144,10 @@ export default function CreateOrder({ step, onStepChange, onBack, onSaved }) {
       setEstimatedDelivery(det.delivery || '');
       setQuoteSource(q.quoteSource || '');
       setPaymentTerms(det.paymentTerms || paymentTerms);
-      const nextBilling = {
-        country: det.country || billing.country,
-        state: det.state || billing.state,
-        city: det.city || billing.city,
-        address1: det.address1 || billing.address1,
-        address2: det.address2 || billing.address2,
-        zipcode: det.zipcode || billing.zipcode,
-      };
+      const nextBilling = { ...billing };
+      Object.keys(EMPTY_ADDRESS).forEach((key) => {
+        if (det[key]) nextBilling[key] = det[key];
+      });
       setBilling(nextBilling);
       if (sameAddress) setShipping(nextBilling);
     }
@@ -132,18 +155,22 @@ export default function CreateOrder({ step, onStepChange, onBack, onSaved }) {
   };
 
   const updateBilling = (patch) => {
-    setBilling((prev) => {
-      const next = { ...prev, ...patch };
-      if (sameAddress) setShipping(next);
-      return next;
-    });
+    const next = { ...billing, ...patch };
+    setBilling(next);
+    if (sameAddress) {
+      setShipping(next);
+      setErrors(clearShippingErrors);
+    }
   };
 
   const updateShipping = (patch) => setShipping((p) => ({ ...p, ...patch }));
 
   const toggleSameAddress = (checked) => {
     setSameAddress(checked);
-    if (checked) setShipping({ ...billing });
+    if (checked) {
+      setShipping({ ...billing });
+      setErrors(clearShippingErrors);
+    }
   };
 
   const onPoFile = (e) => {
@@ -158,96 +185,201 @@ export default function CreateOrder({ step, onStepChange, onBack, onSaved }) {
   };
 
   const validate = () => {
+    const values = {
+      distributorId, contactName, quoteNumber,
+      billingCountry: billing.country, billingState: billing.state, billingCity: billing.city,
+      billingAddress1: billing.address1, billingZipcode: billing.zipcode,
+      shippingCountry: shipping.country, shippingState: shipping.state, shippingCity: shipping.city,
+      shippingAddress1: shipping.address1, shippingZipcode: shipping.zipcode,
+    };
     const next = {};
-    if (!distributorId) next.distributorId = 'Distributor Name is required.';
-    if (!contactName) next.contactName = 'Contact POC Name is required.';
-    if (!quoteNumber) next.quoteNumber = 'Quote Number is required.';
-    if (!billing.country) next.billingCountry = 'Country is required.';
-    if (!billing.state) next.billingState = 'State is required.';
-    if (!billing.city) next.billingCity = 'City is required.';
-    if (!billing.address1.trim()) next.billingAddress1 = 'Address Line 1 is required.';
-    if (!billing.zipcode.trim()) next.billingZipcode = 'Zipcode is required.';
-    if (!sameAddress) {
-      if (!shipping.country) next.shippingCountry = 'Country is required.';
-      if (!shipping.state) next.shippingState = 'State is required.';
-      if (!shipping.city) next.shippingCity = 'City is required.';
-      if (!shipping.address1.trim()) next.shippingAddress1 = 'Address Line 1 is required.';
-      if (!shipping.zipcode.trim()) next.shippingZipcode = 'Zipcode is required.';
-    }
+    const fields = document.querySelectorAll('.co-form-card [data-err]');
+    fields.forEach((el) => {
+      const key = el.getAttribute('data-err');
+      const label = REQUIRED_LABELS[key];
+      if (!label) return;
+      const val = values[key];
+      if (val == null || String(val).trim() === '') next[key] = `${label} is required.`;
+    });
     setErrors(next);
-    const keys = Object.keys(next);
-    if (keys.length > 0) {
-      const el = document.querySelector('[data-err="' + keys[0] + '"]');
+    const firstKey = Array.from(fields)
+      .map((el) => el.getAttribute('data-err'))
+      .find((key) => next[key]);
+    if (firstKey) {
+      const el = document.querySelector(`[data-err="${firstKey}"]`);
       if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-    return keys.length === 0;
+    return !firstKey;
   };
 
-  const saveAndNext = () => {
+  const saveAndNext = async () => {
+    if (savingRef.current) return;
     if (!validate()) return;
-    const rows = loadOrders();
-    const q = quotes.find((x) => x.quoteNo === quoteNumber);
-    const d = DISTRIBUTORS.find((x) => x.id === distributorId);
-    const record = {
-      orderId,
-      orderType: 'Internal',
-      quoteReferenceNumber: quoteNumber,
-      distributor: d?.name || d?.id || '',
-      clientName: d?.name || '',
-      designRequest: q?.designRequest || '',
-      status: 'Draft',
-      createdAt: new Date().toISOString(),
-      details: {
-        distributorId, contactName, quoteNumber,
-        quoteCreatedOn, quoteExpiresAfter, quoteDueDate,
-        customerPo, customerPoDate, estimatedDelivery, estimatedDeliveryDate, quoteSource,
-        paymentTerms, poFileName: poFile?.name || '',
-        billing: { ...billing }, shipping: { ...shipping }, sameAddress,
-      },
-    };
-    saveOrders([record, ...rows]);
-    showToast({ type: 'success', message: 'Order saved' });
-    onStepChange('designs-products-pricing');
+    savingRef.current = true;
+    setSaving(true);
+    setSubmitError('');
+    try {
+      const q = quotes.find((x) => x.quoteNo === quoteNumber);
+      const record = {
+        orderType: 'Internal',
+        quoteReferenceNumber: quoteNumber,
+        distributor: selectedDistributor?.label || '',
+        distributorName: selectedDistributor?.name || '',
+        distributorId,
+        clientName: contactName || '',
+        designRequest: q?.designRequest || '',
+        designRequestId: q?.designRequest || '',
+        status: 'Draft',
+        createdAt: new Date().toISOString(),
+        details: {
+          distributorId, distributorName: selectedDistributor?.name || '', contactName, quoteNumber,
+          quoteCreatedOn, quoteExpiresAfter, quoteDueDate,
+          customerPo, customerPoDate, estimatedDelivery, estimatedDeliveryDate, quoteSource,
+          paymentTerms, poFileName: poFile?.name || '',
+          billing: { ...billing }, shipping: { ...shipping }, sameAddress,
+        },
+      };
+      const saved = await createOrder(record);
+      setOrderId(saved.orderId);
+      try { sessionStorage.setItem('loomwise-order-toast', 'created'); } catch { /* ignore */ }
+      onSaved();
+    } catch (error) {
+      const message = error?.message || 'Unable to save the order. Please try again.';
+      setSubmitError(message);
+      showToast({ type: 'error', message });
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
+
   const currentStep = STEPS.findIndex((s) => s.slug === step);
   const activeIndex = currentStep >= 0 ? currentStep : 0;
   const activeSlug = STEPS[activeIndex].slug;
 
-  const renderAddressFields = (prefix, values, onChange, disabled) => {
+  const renderAddressFields = (prefix, values, onChange, readOnly) => {
+    const side = prefix === 'billing' ? 'Billing' : 'Shipping';
     const stOpts = stateOptionsFor(values.country);
     const cityOpts = cityOptionsFor(values.country, values.state);
     const handle = (key, v) => {
-      if (key === 'country') { onChange({ country: v, state: '', city: '' }); return; }
-      if (key === 'state') { onChange({ state: v, city: '' }); return; }
+      if (key === 'country') {
+        onChange({ country: v, state: '', city: '' });
+        setErrors((p) => ({ ...p, [`${prefix}Country`]: '', [`${prefix}State`]: '', [`${prefix}City`]: '' }));
+        return;
+      }
+      if (key === 'state') {
+        onChange({ state: v, city: '' });
+        setErrors((p) => ({ ...p, [`${prefix}State`]: '', [`${prefix}City`]: '' }));
+        return;
+      }
       onChange({ [key]: v });
+      if (key !== 'address2') setErrors((p) => ({ ...p, [`${prefix}${key === 'address1' ? 'Address1' : 'Zipcode'}`]: '' }));
     };
-    const field = (key, label, placeholder, required, errKey, kind) => (
-      <div className="co-field" data-err={errKey}>
-        <label className="co-label">{label}{required && <span className="co-req">*</span>}</label>
-        {kind === 'dropdown' ? (
-          <div className={(disabled || (key === 'state' && !values.country) || (key === 'city' && !values.state)) ? 'co-disabled-wrap' : ''}>
-            <Dropdown
+    const inputClass = (errKey) => `co-input${readOnly ? ' co-input--readonly' : ''}${errors[errKey] ? ' co-input--err' : ''}`;
+    const field = (key, label, placeholder, required, errKey, kind) => {
+      const dependentDisabled = !readOnly && ((key === 'state' && !values.country) || (key === 'city' && !values.state));
+      const disabled = readOnly || dependentDisabled;
+      return (
+        <div className="co-field" data-err={errKey}>
+          <label className="co-label">{label}{required && <span className="co-req">*</span>}</label>
+          {kind === 'dropdown' ? (
+            <div className={readOnly ? 'co-readonly-wrap' : dependentDisabled ? 'co-disabled-wrap' : ''}>
+              <Dropdown
+                id={`co-${prefix}-${key}`}
+                label={`${label} (${side})`}
+                options={key === 'country' ? countryOptions : key === 'state' ? stOpts : cityOpts}
+                value={values[key]}
+                placeholder={placeholder}
+                onChange={(v) => handle(key, v)}
+                className={`co-dd${errors[errKey] ? ' co-dd--err' : ''}`}
+                disabled={disabled}
+                searchable={key === 'country'}
+                searchPlaceholder="Search Country"
+                menuMaxHeight={400}
+                flip
+              />
+            </div>
+          ) : (
+            <input
               id={`co-${prefix}-${key}`}
-              label={label}
-              options={key === 'country' ? countryOptions : key === 'state' ? stOpts : cityOpts}
-              value={values[key]}
+              className={inputClass(errKey)}
               placeholder={placeholder}
-              onChange={(v) => { handle(key, v); setErrors((p)=>({ ...p, [errKey]: '' })); }}
-              className="co-dd"
-              disabled={disabled || (key === 'state' && !values.country) || (key === 'city' && !values.state)}
+              value={values[key]}
+              readOnly={readOnly}
+              disabled={dependentDisabled}
+              aria-readonly={readOnly}
+              onChange={(e) => handle(key, e.target.value)}
             />
-          </div>
-        ) : (
-          <input className={`co-input${errors[errKey] ? ' co-input--err' : ''}`} placeholder={placeholder} value={values[key]} disabled={disabled} onChange={(e) => { onChange({ [key]: e.target.value }); setErrors((p)=>({ ...p, [errKey]: '' })); }} />
-        )}
-        {errors[errKey] && <p className="co-error">{errors[errKey]}</p>}
-      </div>
-    );
+          )}
+          {errors[errKey] && <p className="co-error">{errors[errKey]}</p>}
+        </div>
+      );
+    };
     return (
       <div className="co-grid">
         {field('country', 'Country', 'Select country', true, `${prefix}Country`, 'dropdown')}
-        {field('state', 'State', 'Select state', true, `${prefix}State`, 'dropdown')}
-        {field('city', 'City', 'Select city', true, `${prefix}City`, 'dropdown')}
+        <div className="co-field" data-err={`${prefix}State`}>
+          <label className="co-label">State<span className="co-req">*</span></label>
+          {stOpts.length > 0 ? (
+            <div className={readOnly ? 'co-readonly-wrap' : ''}>
+              <Dropdown
+                id={`co-${prefix}-state`}
+                label={`State (${side})`}
+                options={stOpts}
+                value={values.state}
+                placeholder="Select state"
+                onChange={(v) => handle('state', v)}
+                className={`co-dd${errors[`${prefix}State`] ? ' co-dd--err' : ''}`}
+                disabled={readOnly}
+                menuMaxHeight={400}
+                flip
+              />
+            </div>
+          ) : (
+            <input
+              id={`co-${prefix}-state`}
+              className={inputClass(`${prefix}State`)}
+              placeholder="Enter State"
+              value={values.state}
+              readOnly={readOnly}
+              disabled={!readOnly && !values.country}
+              aria-readonly={readOnly}
+              onChange={(e) => handle('state', e.target.value)}
+            />
+          )}
+          {errors[`${prefix}State`] && <p className="co-error">{errors[`${prefix}State`]}</p>}
+        </div>
+        <div className="co-field" data-err={`${prefix}City`}>
+          <label className="co-label">City<span className="co-req">*</span></label>
+          {cityOpts.length > 0 ? (
+            <div className={readOnly ? 'co-readonly-wrap' : ''}>
+              <Dropdown
+                id={`co-${prefix}-city`}
+                label={`City (${side})`}
+                options={cityOpts}
+                value={values.city}
+                placeholder="Select city"
+                onChange={(v) => handle('city', v)}
+                className={`co-dd${errors[`${prefix}City`] ? ' co-dd--err' : ''}`}
+                disabled={readOnly}
+                menuMaxHeight={400}
+                flip
+              />
+            </div>
+          ) : (
+            <input
+              id={`co-${prefix}-city`}
+              className={inputClass(`${prefix}City`)}
+              placeholder="Enter City"
+              value={values.city}
+              readOnly={readOnly}
+              disabled={!readOnly && !values.state}
+              aria-readonly={readOnly}
+              onChange={(e) => handle('city', e.target.value)}
+            />
+          )}
+          {errors[`${prefix}City`] && <p className="co-error">{errors[`${prefix}City`]}</p>}
+        </div>
         {field('address1', 'Address Line 1', 'Enter street address', true, `${prefix}Address1`, 'input')}
         {field('address2', 'Address Line 2', 'Apartment, suite, etc. (optional)', false, '', 'input')}
         {field('zipcode', 'Zipcode', 'Enter zipcode', true, `${prefix}Zipcode`, 'input')}
@@ -295,20 +427,50 @@ export default function CreateOrder({ step, onStepChange, onBack, onSaved }) {
               </div>
               <div className="co-field" data-err="distributorId">
                 <label className="co-label">Distributor Name<span className="co-req">*</span></label>
-                <Dropdown id="co-distributor" label="Distributor Name" options={distributorOptions} value={distributorId} placeholder="Select Distributor" onChange={onDistributorChange} className="co-dd" />
+                <Dropdown
+                  id="co-distributor"
+                  label="Distributor Name"
+                  options={distributorOptions}
+                  value={distributorId}
+                  placeholder="Select Distributor"
+                  onChange={onDistributorChange}
+                  className={`co-dd${errors.distributorId ? ' co-dd--err' : ''}`}
+                  searchable
+                  searchPlaceholder="Search Distributor"
+                  menuMaxHeight={400}
+                  flip
+                />
                 {errors.distributorId && <p className="co-error">{errors.distributorId}</p>}
               </div>
               <div className="co-field" data-err="contactName">
                 <label className="co-label">Contact POC Name<span className="co-req">*</span></label>
                 <div className={!distributorId ? 'co-disabled-wrap' : ''}>
-                  <Dropdown id="co-contact" label="Contact POC Name" options={contactOptions} value={contactName} placeholder="Select Contact POC" onChange={(v) => { setContactName(v); setErrors((p)=>({...p,contactName:''})); }} className="co-dd" />
+                  <Dropdown
+                    id="co-contact"
+                    label="Contact POC Name"
+                    options={contactOptions}
+                    value={contactName}
+                    placeholder="Select Contact POC"
+                    disabled={!distributorId}
+                    onChange={(v) => { setContactName(v); setErrors((p)=>({...p,contactName:''})); }}
+                    className={`co-dd${errors.contactName ? ' co-dd--err' : ''}`}
+                  />
                 </div>
                 {errors.contactName && <p className="co-error">{errors.contactName}</p>}
               </div>
               <div className="co-field" data-err="quoteNumber">
                 <label className="co-label">Quote Number<span className="co-req">*</span></label>
                 <div className={!distributorId ? 'co-disabled-wrap' : ''}>
-                  <Dropdown id="co-quote" label="Quote Number" options={quoteOptions} value={quoteNumber} placeholder="Select Quote" onChange={onQuoteChange} className="co-dd" />
+                  <Dropdown
+                    id="co-quote"
+                    label="Quote Number"
+                    options={quoteOptions}
+                    value={quoteNumber}
+                    placeholder="Select Quote"
+                    disabled={!distributorId}
+                    onChange={onQuoteChange}
+                    className={`co-dd${errors.quoteNumber ? ' co-dd--err' : ''}`}
+                  />
                 </div>
                 {errors.quoteNumber && <p className="co-error">{errors.quoteNumber}</p>}
               </div>
@@ -323,7 +485,7 @@ export default function CreateOrder({ step, onStepChange, onBack, onSaved }) {
               </div>
               <div className="co-field">
                 <label className="co-label">Quote Expires After</label>
-                <Dropdown id="co-expires" label="Quote Expires After" options={['7 Days','15 Days','30 Days','60 Days'].map((v)=>({value:v,label:v}))} value={quoteExpiresAfter} placeholder="Select Expiry Period" onChange={() => {}} className="co-dd" disabled />
+                <Dropdown id="co-expires" label="Quote Expires After" options={toOptions(QUOTE_EXPIRES_AFTER)} value={quoteExpiresAfter} placeholder="Select Expiry Period" onChange={() => {}} className="co-dd" disabled />
               </div>
               <div className="co-field">
                 <label className="co-label">Quote Due Date</label>
@@ -339,7 +501,7 @@ export default function CreateOrder({ step, onStepChange, onBack, onSaved }) {
               </div>
               <div className="co-field">
                 <label className="co-label">Estimated Delivery</label>
-                <Dropdown id="co-delivery" label="Estimated Delivery" options={['1-2 Weeks','2-3 Weeks','3-4 Weeks','4-6 Weeks'].map((v)=>({value:v,label:v}))} value={estimatedDelivery} placeholder="Select Delivery Time" onChange={() => {}} className="co-dd" disabled />
+                <Dropdown id="co-delivery" label="Estimated Delivery" options={toOptions(QUOTE_ESTIMATED_DELIVERY)} value={estimatedDelivery} placeholder="Select Delivery Time" onChange={() => {}} className="co-dd" disabled />
               </div>
               <div className="co-field">
                 <label className="co-label">Estimated Delivery Date</label>
@@ -367,7 +529,7 @@ export default function CreateOrder({ step, onStepChange, onBack, onSaved }) {
             <div className="co-grid">
               <div className="co-field">
                 <label className="co-label">Payment Terms</label>
-                <Dropdown id="co-payment" label="Payment Terms" options={PAYMENT_TERMS.map((v)=>({value:v,label:v}))} value={paymentTerms} placeholder="Select Payment Terms" onChange={setPaymentTerms} className="co-dd" />
+                <Dropdown id="co-payment" label="Payment Terms" options={toOptions(QUOTE_PAYMENT_TERMS)} value={paymentTerms} placeholder="Select Payment Terms" onChange={setPaymentTerms} className="co-dd" />
               </div>
             </div>
 
@@ -384,7 +546,10 @@ export default function CreateOrder({ step, onStepChange, onBack, onSaved }) {
             {renderAddressFields('shipping', shipping, updateShipping, sameAddress)}
 
             <div className="co-form-footer">
-              <button type="button" className="co-save-btn" onClick={saveAndNext}>Save and Next</button>
+              {submitError && <p className="co-error co-submit-error" role="alert">{submitError}</p>}
+              <button type="button" className="co-save-btn" onClick={saveAndNext} disabled={saving} aria-busy={saving}>
+                {saving ? <><span className="co-spinner" aria-hidden="true" />Saving...</> : 'Save and Next'}
+              </button>
             </div>
           </>
         )}

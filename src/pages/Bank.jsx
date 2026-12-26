@@ -3,29 +3,11 @@ import RecordsTable from '../components/RecordsTable';
 import Dropdown from '../components/Dropdown';
 import DatePicker from '../components/DatePicker';
 import Toast, { useToast } from '../components/Toast';
-import { loadBanks, saveBanks } from '../data/banks';
+import { formatBankUpdatedBy, loadBanks, saveBanks } from '../data/banks';
 import '../components/FilterModal.css';
 import './Bank.css';
 
 const STATUS_OPTIONS = ['Active', 'Inactive'];
-
-function formatUpdatedBy(name, iso) {
-  const safeName = name || '-';
-  if (!iso) return safeName;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return safeName;
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const yyyy = d.getFullYear();
-  let hours = d.getHours();
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-  hours = hours % 12;
-  if (hours === 0) hours = 12;
-  const hh = String(hours).padStart(2, '0');
-  const min = String(d.getMinutes()).padStart(2, '0');
-  const sec = String(d.getSeconds()).padStart(2, '0');
-  return `${safeName} • ${mm}/${dd}/${yyyy} ${hh}:${min}:${sec} ${ampm}`;
-}
 
 function toDateOnly(iso) {
   if (!iso) return '';
@@ -43,7 +25,14 @@ function StatusPill({ value }) {
   return <span className={`bank-status ${cls}`}>{v || '-'}</span>;
 }
 
-export default function Bank({ onCreate }) {
+function Icon({ name }) {
+  const common = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '1.8', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
+  if (name === 'view') return <svg {...common}><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" /><circle cx="12" cy="12" r="3" /></svg>;
+  if (name === 'edit') return <svg {...common}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" /></svg>;
+  return null;
+}
+
+export default function Bank({ onCreate, onView, onEdit }) {
   const { toast, showToast, hideToast } = useToast(2800);
   const [rows, setRows] = useState(() => loadBanks());
   const [showFilter, setShowFilter] = useState(false);
@@ -56,9 +45,11 @@ export default function Bank({ onCreate }) {
 
   useEffect(() => {
     try {
-      if (sessionStorage.getItem('loomwise-bank-toast') === 'created') {
+      const flag = sessionStorage.getItem('loomwise-bank-toast');
+      if (flag) {
         sessionStorage.removeItem('loomwise-bank-toast');
-        showToast({ type: 'success', message: 'Bank created successfully' });
+        const msg = flag === 'created' ? 'Bank created successfully' : flag === 'updated' ? 'Bank updated successfully' : '';
+        if (msg) showToast({ type: 'success', message: msg });
       }
     } catch { /* ignore */ }
   }, [showToast]);
@@ -76,14 +67,7 @@ export default function Bank({ onCreate }) {
   }, [rows, applied]);
 
   const filterActive = Boolean(applied.from || applied.to || applied.status);
-
-  const openFilter = () => {
-    setDraftFrom(applied.from);
-    setDraftTo(applied.to);
-    setDraftStatus(applied.status);
-    setShowFilter(true);
-  };
-
+  const openFilter = () => { setDraftFrom(applied.from); setDraftTo(applied.to); setDraftStatus(applied.status); setShowFilter(true); };
   const applyFilter = () => {
     let from = draftFrom;
     let to = draftTo;
@@ -91,22 +75,12 @@ export default function Bank({ onCreate }) {
     setApplied({ from, to, status: draftStatus });
     setShowFilter(false);
   };
-
-  const resetFilter = () => {
-    setDraftFrom(''); setDraftTo(''); setDraftStatus('');
-    setApplied({ from: '', to: '', status: '' });
-    setShowFilter(false);
-  };
-
-  const toggleStatus = (row) => {
-    setRows((prev) => prev.map((r) => r.bankId === row.bankId ? { ...r, status: r.status === 'Active' ? 'Inactive' : 'Active' } : r));
-    showToast({ type: 'success', message: `Bank ${row.status === 'Active' ? 'deactivated' : 'activated'}` });
-  };
+  const resetFilter = () => { setDraftFrom(''); setDraftTo(''); setDraftStatus(''); setApplied({ from: '', to: '', status: '' }); setShowFilter(false); };
 
   const columns = useMemo(() => [
     { key: 'bankName', label: 'Bank Name', width: 260, render: (row) => <span className="rt-cell-text" title={row.bankName || '-'}>{row.bankName || '-'}</span> },
     { key: 'bankId', label: 'Bank ID', width: 140, render: (row) => <span className="rt-cell-text" title={row.bankId || '-'}>{row.bankId || '-'}</span> },
-    { key: 'updatedBy', label: 'Updated By', width: 340, render: (row) => <span className="bank-updated" title={formatUpdatedBy(row.updatedBy, row.updatedAt)}>{formatUpdatedBy(row.updatedBy, row.updatedAt)}</span>, getSortValue: (row) => row.updatedAt || '' },
+    { key: 'updatedBy', label: 'Updated By', width: 340, render: (row) => <span className="bank-updated" title={formatBankUpdatedBy(row.updatedBy, row.updatedAt)}>{formatBankUpdatedBy(row.updatedBy, row.updatedAt)}</span>, getSortValue: (row) => row.updatedAt || '' },
     { key: 'status', label: 'Status', width: 140, render: (row) => <StatusPill value={row.status} /> },
   ], []);
 
@@ -149,12 +123,12 @@ export default function Bank({ onCreate }) {
         filterActive={filterActive}
         pageSizeOptions={[10, 20, 50]}
         defaultPageSize={10}
-        defaultSortKey="bankName"
-        defaultSortDir="asc"
+        defaultSortKey="updatedBy"
+        defaultSortDir="desc"
+        portalRowActions={true}
         getRowActions={(row) => [
-          { label: 'View', onClick: () => showToast({ type: 'warning', message: 'View is coming soon' }) },
-          { label: 'Edit', onClick: () => showToast({ type: 'warning', message: 'Edit is coming soon' }) },
-          { label: row.status === 'Active' ? 'Deactivate' : 'Activate', onClick: toggleStatus },
+          { label: 'View', icon: <Icon name="view" />, onClick: () => onView && onView(row) },
+          { label: 'Edit', icon: <Icon name="edit" />, onClick: () => onEdit && onEdit(row) },
         ]}
         minWidth={980}
       />

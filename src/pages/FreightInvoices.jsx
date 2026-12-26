@@ -5,10 +5,9 @@ import DatePicker from '../components/DatePicker';
 import FilterModal from '../components/FilterModal';
 import Toast, { useToast } from '../components/Toast';
 import { loadFreightInvoices, saveFreightInvoices, formatMoney, formatDateMonDDYYYY } from '../data/freightInvoices';
+import { CARRIER_OPTIONS, COST_TYPE_OPTIONS } from '../data/freightInvoiceOptions';
 import '../components/FilterModal.css';
 import './FreightInvoices.css';
-
-const COST_TYPES = ['Customs charge', 'Freight charges', 'Service Charge'];
 
 function parseDateOnly(iso) {
   if (!iso) return '';
@@ -20,9 +19,17 @@ function parseDateOnly(iso) {
   const y=d.getFullYear(); const mo=String(d.getMonth()+1).padStart(2,'0'); const da=String(d.getDate()).padStart(2,'0');
   return `${y}-${mo}-${da}`;
 }
-function Ellipsis({ value }) { const text = value == null || value === '' ? '-' : String(value); return <span className="fi-ellipsis" title={text}>{text}</span>; }
+function Ellipsis({ value }) { const text = value == null || String(value).trim() === '' ? '—' : String(value); return <span className="fi-ellipsis" title={text}>{text}</span>; }
 
-export default function FreightInvoices({ onCreate }) {
+function EyeIcon() {
+  return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>;
+}
+
+function EditIcon() {
+  return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5 4 4" /><path d="M4 20l4.2-.8L19 8.4 15.6 5 4.8 15.8 4 20Z" /></svg>;
+}
+
+export default function FreightInvoices({ onCreate, onView, onEdit }) {
   const { toast, showToast, hideToast } = useToast(2800);
   const [rows, setRows] = useState(() => loadFreightInvoices());
 
@@ -40,20 +47,18 @@ export default function FreightInvoices({ onCreate }) {
   useEffect(() => { saveFreightInvoices(rows); }, [rows]);
   useEffect(() => {
     try {
-      if (sessionStorage.getItem('loomwise-freight-invoice-toast') === 'created') {
+      const saved = sessionStorage.getItem('loomwise-freight-invoice-toast');
+      if (saved === 'created' || saved === 'updated') {
         sessionStorage.removeItem('loomwise-freight-invoice-toast');
-        showToast({ type: 'success', message: 'Freight invoice created successfully' });
+        showToast({
+          type: 'success',
+          message: saved === 'created' ? 'Freight invoice created successfully' : 'Freight invoice updated successfully',
+        });
       }
     } catch { /* ignore */ }
   }, [showToast]);
 
   const refresh = () => { setRows(loadFreightInvoices()); showToast({ type: 'success', message: 'Freight invoices refreshed' }); };
-
-  const carrierOptions = useMemo(() => {
-    const set = new Set();
-    rows.forEach((r) => { if (r.carrier) set.add(r.carrier); });
-    return Array.from(set).sort().map((c) => ({ value: c, label: c }));
-  }, [rows]);
 
   const filtered = useMemo(() => rows.filter((row) => {
     if (appliedCostType && row.costType !== appliedCostType) return false;
@@ -71,12 +76,6 @@ export default function FreightInvoices({ onCreate }) {
     setAppliedCostType(draftCostType); setAppliedCarrier(draftCarrier); setAppliedFrom(draftFrom); setAppliedTo(draftTo); setShowFilter(false);
   };
   const resetFilter = () => { setDraftCostType(''); setDraftCarrier(''); setDraftFrom(''); setDraftTo(''); setDateError(''); setAppliedCostType(''); setAppliedCarrier(''); setAppliedFrom(''); setAppliedTo(''); setShowFilter(false); };
-
-  const onDelete = (row) => {
-    if (!window.confirm(`Delete freight invoice ${row.invoiceFreightId}?`)) return;
-    setRows((prev) => prev.filter((r) => r.invoiceFreightId !== row.invoiceFreightId));
-    showToast({ type: 'success', message: 'Freight invoice deleted' });
-  };
 
   const columns = useMemo(() => [
     { key: 'invoiceFreightId', label: 'Invoice-Freight ID', width: 180, render: (row) => <Ellipsis value={row.invoiceFreightId} /> },
@@ -127,13 +126,14 @@ export default function FreightInvoices({ onCreate }) {
         filterActive={filterActive}
         pageSizeOptions={[10, 20, 50]}
         defaultPageSize={10}
-        defaultSortKey="invoiceDate"
+        defaultSortKey=""
         defaultSortDir="desc"
-        getRowActions={() => [
-          { label: 'View', onClick: () => showToast({ type: 'warning', message: 'View is coming soon' }) },
-          { label: 'Edit', onClick: () => showToast({ type: 'warning', message: 'Edit is coming soon' }) },
-          { label: 'Delete', danger: true, onClick: onDelete },
+        getRowActions={(row) => [
+          { label: 'View', icon: <EyeIcon />, onClick: () => onView(row) },
+          { label: 'Edit', icon: <EditIcon />, onClick: () => onEdit(row) },
         ]}
+        portalRowActions
+        closeRowMenuOnScroll
         minWidth={1240}
       />
 
@@ -151,11 +151,11 @@ export default function FreightInvoices({ onCreate }) {
           <div className="fi-filter-grid">
             <div className="fi-filter-field">
               <label className="cf-label">Cost Type</label>
-              <Dropdown id="fi-filter-cost" label="Cost Type" options={COST_TYPES.map((c)=>({value:c,label:c}))} value={draftCostType} placeholder="Select Cost Type" onChange={setDraftCostType} className="fi-dd" menuClassName="fi-dd-menu" />
+              <Dropdown id="fi-filter-cost" label="Cost Type" options={COST_TYPE_OPTIONS} value={COST_TYPE_OPTIONS.find((option) => option.label === draftCostType)?.value || ''} placeholder="Select Cost Type" onChange={(value) => setDraftCostType(COST_TYPE_OPTIONS.find((option) => option.value === value)?.label || '')} className="fi-dd" menuClassName="fi-dd-menu" searchable searchPlaceholder="Search cost type" />
             </div>
             <div className="fi-filter-field">
               <label className="cf-label">Carrier</label>
-              <Dropdown id="fi-filter-carrier" label="Carrier" options={carrierOptions} value={draftCarrier} placeholder="Select Carrier" onChange={setDraftCarrier} className="fi-dd" menuClassName="fi-dd-menu" />
+              <Dropdown id="fi-filter-carrier" label="Carrier" options={CARRIER_OPTIONS} value={CARRIER_OPTIONS.find((option) => option.label === draftCarrier)?.value || ''} placeholder="Select Carrier" onChange={(value) => setDraftCarrier(CARRIER_OPTIONS.find((option) => option.value === value)?.label || '')} className="fi-dd" menuClassName="fi-dd-menu" searchable searchPlaceholder="Search carrier" />
             </div>
             <div className="fi-filter-field">
               <label className="cf-label">Invoice Date From</label>

@@ -32,4 +32,12 @@
 @media (max-width: 768px) { .fi-title { font-size:32px; } .fi-filter-grid { grid-template-columns:1fr; } .fi-table .rt-search { width:100%; flex-basis:100%; } }
 .fi-dd-menu { border-radius:16px; }
 .fi-dd-menu .lw-dropdown-menu__option:hover,
-.fi-dd-menu .lw-dropdown-menu__option--selected { background:#FFEDD5; color:#C2410C; }
+.fi-dd-menu .lw-dropdown-menu__option--selected { background:#F3F4FF; color:#273CDA; }
+
+.fi-count { background:#F3F4FF; color:#5F64F2; }
+.fi-refresh { color:#1234E8; }
+.fi-refresh:hover { background:#F3F5FF; color:#0928B8; }
+.fi-primary-btn { border-color:#1234E8; background:#1234E8; }
+.fi-primary-btn:hover { border-color:#0928B8; background:#0928B8; }
+.fi-dd .lw-dropdown__trigger:focus,
+.fi-dd .lw-dropdown__trigger--open { border-color:#1234E8; }

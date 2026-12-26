@@ -1,22 +1,37 @@
-﻿import { useMemo, useRef, useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import Dropdown from '../components/Dropdown';
 import Toast, { useToast } from '../components/Toast';
-import { loadProducts, saveProducts, getNextProductId } from '../data/products';
+import { deleteUnusedProductFiles, downloadBlob, getNextProductId, getProductById, getProductFile, insertProduct, isStyleIdTaken, isValidHsCode, putProductFile, updateProduct } from '../data/products';
+import { CATEGORY_OPTIONS, FIT_TYPE_OPTIONS, SLEEVE_TYPE_OPTIONS, toProductOptions } from '../data/productOptions';
+import { useAuth } from '../auth/AuthContext.jsx';
 import '../components/FilterModal.css';
 import './CreateProduct.css';
 
-const CATEGORY_OPTIONS = ['Test', '1/4 Zipper', 'Polo', 'Hoodie', 'Others'];
-const FIT_OPTIONS = ['Regular Fit', 'Slim Fit', 'Relaxed Fit'];
-const SLEEVE_OPTIONS = ['Short Sleeve', 'Long Sleeve', 'Sleeveless'];
 const GENDER_OPTIONS = ['Men', 'Women', 'Unisex', 'Kids'];
 const UOM_OPTIONS = ['Meters', 'Kg', 'Pieces', 'Yards'];
 const MATERIAL_OPTIONS = ['Cotton', 'Polyester', 'Fleece', 'Nylon', 'Spandex', 'Rayon'];
 const SIZE_OPTIONS = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'];
 
-function money(v) {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return '';
-  return n.toFixed(2);
+const MAX_SIZE_CHART_BYTES = 10 * 1024 * 1024;
+
+function isAmount(v) { return /^(\d+(\.\d*)?|\.\d+)$/.test(String(v).trim()); }
+function isWholeNumber(v) { return /^\d+$/.test(String(v).trim()); }
+function hasRichText(html) {
+  const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  return Boolean(doc.body.textContent.trim() || doc.body.querySelector('img'));
+}
+
+// Saved rich text is put back into the page as HTML, so drop anything that could run code.
+function cleanHtml(html) {
+  const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  doc.querySelectorAll('script,style,iframe,object,embed,link,meta,base,form,svg,math').forEach((node) => node.remove());
+  doc.body.querySelectorAll('*').forEach((node) => {
+    for (const { name, value } of [...node.attributes]) {
+      const url = [...value].filter((char) => char > ' ').join('').toLowerCase();
+      if (name.startsWith('on') || /^(javascript|vbscript|data:text)/.test(url)) node.removeAttribute(name);
+    }
+  });
+  return doc.body.innerHTML;
 }
 
 function calcFinal(price, discount) {
@@ -56,8 +71,10 @@ function Radio({ name, value, checked, onChange, label, disabled = false }) {
   );
 }
 
-function RichTextEditor({ value, onChange, placeholder }) {
+function RichTextEditor({ id, value, onChange, placeholder, disabled = false }) {
   const ref = useRef(null);
+  const initialValue = useRef(value);
+  useEffect(() => { ref.current.innerHTML = cleanHtml(initialValue.current); }, []);
   const exec = (cmd, arg = null) => {
     document.execCommand(cmd, false, arg);
     ref.current?.focus();
@@ -67,7 +84,7 @@ function RichTextEditor({ value, onChange, placeholder }) {
   const setBlock = (tag) => exec('formatBlock', tag);
   return (
     <div className="cp-rte">
-      <div className="cp-rte__toolbar">
+      {!disabled && <div className="cp-rte__toolbar">
         <select className="cp-rte__select" defaultValue="P" onChange={(e) => setBlock(e.target.value)} aria-label="Text style">
           <option value="P">Normal</option>
           <option value="H1">Heading 1</option>
@@ -109,13 +126,18 @@ function RichTextEditor({ value, onChange, placeholder }) {
         <button type="button" className="cp-rte__btn" onClick={() => exec('removeFormat')} title="Clear format" aria-label="Clear format">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
-      </div>
+      </div>}
       <div className="cp-rte__editor-wrap">
         {!value && <span className="cp-rte__placeholder">{placeholder}</span>}
         <div
           ref={ref}
+          id={id}
           className="cp-rte__editor"
-          contentEditable
+          role="textbox"
+          aria-multiline="true"
+          aria-label="Features"
+          aria-readonly={disabled}
+          contentEditable={!disabled}
           suppressContentEditableWarning
           onInput={onInput}
           onBlur={onInput}
@@ -125,59 +147,118 @@ function RichTextEditor({ value, onChange, placeholder }) {
   );
 }
 
-export default function CreateProduct({ onBack, onSaved }) {
+export default function CreateProduct({ mode = 'create', productId: routeId, onBack, onSaved }) {
   const { toast, showToast, hideToast } = useToast(2800);
-  const [productId] = useState(() => getNextProductId(loadProducts()));
+  const { user } = useAuth() || {};
+  const isView = mode === 'view';
+  const isEdit = mode === 'edit';
+  const isClone = mode === 'clone';
+  const isCreate = mode === 'create';
+  const existing = useMemo(() => (isCreate ? null : getProductById(routeId)), [isCreate, routeId]);
+  const [productId] = useState(() => {
+    if (isEdit || isView) return existing?.productId || routeId || '';
+    return getNextProductId();
+  });
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
 
+  const src = (!isCreate && existing) ? existing : null;
   // Basic info
-  const [styleId, setStyleId] = useState('');
-  const [hsCode, setHsCode] = useState('');
-  const [productName, setProductName] = useState('');
-  const [category, setCategory] = useState('');
-  const [fitType, setFitType] = useState('');
-  const [sleeveType, setSleeveType] = useState('');
-  const [sizeChart, setSizeChart] = useState(null);
-  const [shippingFee, setShippingFee] = useState('');
-  const [description, setDescription] = useState('');
-  const [features, setFeatures] = useState('');
-  const [position, setPosition] = useState('');
-  const [catalogOrder, setCatalogOrder] = useState('');
-  const [gender, setGender] = useState('');
+  const [styleId, setStyleId] = useState(() => (isClone ? '' : (src?.styleId || '')));
+  const [hsCode, setHsCode] = useState(() => src?.hsCode || '');
+  const [productName, setProductName] = useState(() => src?.productName || '');
+  const [category, setCategory] = useState(() => src?.category || '');
+  const [fitType, setFitType] = useState(() => src?.fitType || '');
+  const [sleeveType, setSleeveType] = useState(() => src?.sleeveType || '');
+  const [sizeChart, setSizeChart] = useState(() => src?.sizeChart || (src?.sizeChartName ? { id: src?.sizeChartId || '', name: src.sizeChartName, type: '', size: 0 } : null));
+  const [shippingFee, setShippingFee] = useState(() => String(src?.shippingFee ?? ''));
+  const [description, setDescription] = useState(() => src?.description || '');
+  const [features, setFeatures] = useState(() => src?.features || '');
+  const [position, setPosition] = useState(() => String(src?.position ?? ''));
+  const [catalogOrder, setCatalogOrder] = useState(() => String(src?.catalogOrder ?? ''));
+  const [gender, setGender] = useState(() => src?.gender || '');
 
   // Materials
-  const [materials, setMaterials] = useState([{ material: '', uom: '', quantity: '' }]);
+  const [materials, setMaterials] = useState(() => Array.isArray(src?.materials) && src.materials.length ? src.materials.map((m) => ({ material: m?.material || '', uom: m?.uom || '', quantity: String(m?.quantity ?? '') })) : [{ material: '', uom: '', quantity: '' }]);
 
   // Images
-  const [images, setImages] = useState([]);
+  const [images, setImages] = useState(() => Array.isArray(src?.images) ? src.images.map((im, i) => {
+    const url = im?.url || im?.dataUrl || '';
+    // blob: addresses stop working after a reload; those images can only be shown by name.
+    return { id: im?.id || `img-${i}`, name: im?.name || 'Image', fileId: im?.fileId || '', url: url.startsWith('blob:') ? '' : url };
+  }) : []);
   const [dragOver, setDragOver] = useState(false);
 
   // Pricing
-  const [basePrice, setBasePrice] = useState('');
-  const [specSampleCount, setSpecSampleCount] = useState('');
-  const [moq, setMoq] = useState('');
-  const [productUpcharge, setProductUpcharge] = useState('');
-  const [manualThreshold, setManualThreshold] = useState('');
-  const [tiers, setTiers] = useState([
-    { name: 'Tier 1', min: '1', max: '', price: '', discount: '' },
-  ]);
+  const [basePrice, setBasePrice] = useState(() => String(src?.basePrice ?? ''));
+  const [specSampleCount, setSpecSampleCount] = useState(() => String(src?.specSampleCount ?? ''));
+  const [moq, setMoq] = useState(() => String(src?.moq ?? ''));
+  const [productUpcharge, setProductUpcharge] = useState(() => String(src?.productUpcharge ?? ''));
+  const [manualThreshold, setManualThreshold] = useState(() => String(src?.manualThreshold ?? ''));
+  const [tiers, setTiers] = useState(() => Array.isArray(src?.tiers) && src.tiers.length ? src.tiers.map((t) => ({ name: t?.name || '', min: String(t?.min ?? ''), max: String(t?.max ?? ''), price: String(t?.price ?? ''), discount: String(t?.discount ?? '') })) : [{ name: 'Tier 1', min: '1', max: '', price: '', discount: '' }]);
 
   // Decoration
-  const [skipDecoration, setSkipDecoration] = useState(false);
-  const [decorations, setDecorations] = useState([]);
+  const [skipDecoration, setSkipDecoration] = useState(() => Boolean(src?.skipDecoration));
+  const [decorations, setDecorations] = useState(() => Array.isArray(src?.decorations) ? src.decorations.map((d) => ({ ...d })) : []);
   const [showDecoModal, setShowDecoModal] = useState(false);
   const [decoDraft, setDecoDraft] = useState({ type: '', moq: '', charge: '', visible: true });
   const [decoError, setDecoError] = useState('');
-  const [firstDecorationFree, setFirstDecorationFree] = useState('yes');
-  const [freeLogoLimit, setFreeLogoLimit] = useState('');
-  const [applyUpchargeBelowMoq, setApplyUpchargeBelowMoq] = useState('yes');
-  const [decorationUpcharge, setDecorationUpcharge] = useState('');
+  const [firstDecorationFree, setFirstDecorationFree] = useState(() => src ? (src.firstDecorationFree || '') : 'yes');
+  const [freeLogoLimit, setFreeLogoLimit] = useState(() => String(src?.freeLogoLimit ?? ''));
+  const [applyUpchargeBelowMoq, setApplyUpchargeBelowMoq] = useState(() => src ? (src.applyUpchargeBelowMoq || '') : 'yes');
+  const [decorationUpcharge, setDecorationUpcharge] = useState(() => String(src?.decorationUpcharge ?? ''));
 
   // Sizes
-  const [singleSize, setSingleSize] = useState(false);
-  const [sizes, setSizes] = useState([{ size: '', upchargeApplicable: false, upchargePrice: '' }]);
+  const [singleSize, setSingleSize] = useState(() => Boolean(src?.singleSize));
+  const [sizes, setSizes] = useState(() => Array.isArray(src?.sizes) && src.sizes.length ? src.sizes.map((s) => ({ size: s?.size || '', upchargeApplicable: Boolean(s?.upchargeApplicable), upchargePrice: String(s?.upchargePrice ?? '') })) : [{ size: '', upchargeApplicable: false, upchargePrice: '' }]);
 
   const [errors, setErrors] = useState({});
   const sizeChartRef = useRef(null);
+  const ph = (text) => (isView ? '' : text);
+  const dropdownProps = {
+    showRadio: true,
+    checkInRadio: true,
+    flipChevron: true,
+    closeOnEscape: true,
+    focusOptions: true,
+    placement: 'below',
+    menuClassName: 'cp-dd-menu',
+  };
+
+  // Show images that were saved in the browser's file storage.
+  useEffect(() => {
+    let active = true;
+    const urls = [];
+    (src?.images || []).forEach(async (image) => {
+      if (!image?.fileId) return;
+      try {
+        const rec = await getProductFile(image.fileId);
+        if (!active || !rec?.blob) return;
+        const url = URL.createObjectURL(rec.blob);
+        urls.push(url);
+        setImages((prev) => prev.map((item) => (item.fileId === image.fileId ? { ...item, url } : item)));
+      } catch (error) {
+        console.warn('Unable to load a product image.', error);
+      }
+    });
+    return () => {
+      active = false;
+      urls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [src]);
+
+  const downloadSizeChart = async () => {
+    if (sizeChart instanceof File) { downloadBlob(sizeChart, sizeChart.name); return; }
+    try {
+      const rec = await getProductFile(sizeChart?.id);
+      if (rec?.blob) downloadBlob(rec.blob, rec.name || sizeChart.name);
+      else showToast({ type: 'warning', message: 'This size chart file is not stored in this browser.' });
+    } catch {
+      showToast({ type: 'error', message: 'Could not download size chart.' });
+    }
+  };
+  // The stored file is only deleted after a successful save, so Cancel keeps it.
+  const removeSizeChart = () => { setSizeChart(null); setErr('sizeChart', ''); };
   const imageRef = useRef(null);
 
   const setErr = (k, m) => setErrors((p) => ({ ...p, [k]: m }));
@@ -189,8 +270,9 @@ export default function CreateProduct({ onBack, onSaved }) {
   const handleSizeChart = (file) => {
     if (!file) return;
     const okType = /\.(docx|pdf)$/i.test(file.name);
-    if (!okType) { setErr('sizeChart', 'Accepted file format - docx, pdf (max size - 10MB)'); return; }
-    if (file.size > 10 * 1024 * 1024) { setErr('sizeChart', 'File size must be 10MB or less.'); return; }
+    if (!okType) { setErr('sizeChart', `"${file.name}" was not added. Only .docx or .pdf files are accepted.`); return; }
+    if (file.size > MAX_SIZE_CHART_BYTES) { setErr('sizeChart', `"${file.name}" was not added. The file must be 10MB or smaller.`); return; }
+    if (file.size === 0) { setErr('sizeChart', `"${file.name}" was not added. The file is empty.`); return; }
     setSizeChart(file);
     setErr('sizeChart', '');
   };
@@ -262,89 +344,186 @@ export default function CreateProduct({ onBack, onSaved }) {
 
   const validate = () => {
     const next = {};
-    if (!styleId.trim()) next.styleId = 'Style ID is required.';
-    if (!hsCode.trim()) next.hsCode = 'HS Code is required.';
-    if (!productName.trim()) next.productName = 'Product Name is required.';
-    if (!category) next.category = 'Category is required.';
-    if (!fitType) next.fitType = 'Fit Type is required.';
-    if (!sleeveType) next.sleeveType = 'Sleeve Type is required.';
-    if (!sizeChart) next.sizeChart = 'Size Chart is required.';
-    if (!shippingFee.trim()) next.shippingFee = 'Shipping Fee per unit is required.';
-    if (!description.trim()) next.description = 'Product Description is required.';
-    const featuresText = (features || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
-    if (!featuresText) next.features = 'Features is required.';
-    if (!position.trim()) next.position = 'Position is required.';
-    if (!catalogOrder.trim()) next.catalogOrder = 'Catalog Order is required.';
-    if (!gender) next.gender = 'Gender is required.';
-    if (!specSampleCount.trim()) next.specSampleCount = 'No of Spec Sample is required.';
-    if (!moq.trim()) next.moq = 'Product MOQ is required.';
-    if (!productUpcharge.trim()) next.productUpcharge = 'Product Upcharge is required.';
-    if (!manualThreshold.trim()) next.manualThreshold = 'Manual processing threshold quantity is required.';
-    if (!freeLogoLimit.trim()) next.freeLogoLimit = 'Free Logo Placement Limit is required.';
-    if (!decorationUpcharge.trim()) next.decorationUpcharge = 'Decoration Upcharge is required.';
-    setErrors(next);
-    const keys = Object.keys(next);
-    if (keys.length > 0) {
-      const el = document.querySelector('[data-cp-err="' + keys[0] + '"]');
-      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const required = (key, value, message) => {
+      if (String(value || '').trim()) return true;
+      next[key] = message;
       return false;
-    }
-    return true;
+    };
+    if (required('styleId', styleId, 'Style ID is required.')
+      && isStyleIdTaken(styleId, isEdit ? existing.productId : null)) next.styleId = 'Style ID already exists.';
+    if (required('hsCode', hsCode, 'HS Code is required.')
+      && !isValidHsCode(hsCode)) next.hsCode = 'HS Code can contain only digits and dots, with 6 to 10 digits.';
+    required('productName', productName, 'Product Name is required.');
+    required('category', category, 'Category is required.');
+    required('fitType', fitType, 'Fit Type is required.');
+    required('sleeveType', sleeveType, 'Sleeve Type is required.');
+    if (!sizeChart) next.sizeChart = 'Size Chart is required.';
+    if (required('shippingFee', shippingFee, 'Shipping Fee per unit is required.')
+      && !isAmount(shippingFee)) next.shippingFee = 'Enter a valid amount.';
+    required('description', description, 'Product Description is required.');
+    if (!hasRichText(features)) next.features = 'Features is required.';
+    required('position', position, 'Position is required.');
+    required('catalogOrder', catalogOrder, 'Catalog Order is required.');
+    required('gender', gender, 'Gender is required.');
+    if (required('specSampleCount', specSampleCount, 'No of Spec Sample is required.')
+      && !isWholeNumber(specSampleCount)) next.specSampleCount = 'Enter a whole number.';
+    required('moq', moq, 'Product MOQ is required.');
+    if (required('productUpcharge', productUpcharge, 'Product Upcharge is required.')
+      && !isAmount(productUpcharge)) next.productUpcharge = 'Enter a valid amount.';
+    required('manualThreshold', manualThreshold, 'Manual processing threshold quantity is required.');
+    required('firstDecorationFree', firstDecorationFree, 'Select Yes or No.');
+    required('freeLogoLimit', freeLogoLimit, 'Free Logo Placement Limit is required.');
+    required('applyUpchargeBelowMoq', applyUpchargeBelowMoq, 'Select Yes or No.');
+    if (required('decorationUpcharge', decorationUpcharge, 'Decoration Upcharge is required.')
+      && !isAmount(decorationUpcharge)) next.decorationUpcharge = 'Enter a valid amount.';
+    showErrors(next);
+    return Object.keys(next).length === 0;
   };
 
-  const onSave = () => {
-    if (!validate()) return;
-    const record = {
-      productId,
-      styleId: styleId.trim(),
-      hsCode: hsCode.trim(),
-      productName: productName.trim(),
-      category,
-      fitType,
-      sleeveType,
-      sizeChartName: sizeChart?.name || '',
-      shippingFee: shippingFee.trim(),
-      description: description.trim(),
-      features,
-      position: position.trim(),
-      catalogOrder: catalogOrder.trim(),
-      gender,
-      materials,
-      images: images.map((i) => ({ name: i.name, url: i.url })),
-      basePrice: basePrice.trim(),
-      specSampleCount: specSampleCount.trim(),
-      moq: moq.trim(),
-      productUpcharge: productUpcharge.trim(),
-      manualThreshold: manualThreshold.trim(),
-      tiers,
-      skipDecoration,
-      decorations,
-      firstDecorationFree,
-      freeLogoLimit: freeLogoLimit.trim(),
-      applyUpchargeBelowMoq,
-      decorationUpcharge: decorationUpcharge.trim(),
-      singleSize,
-      sizes,
-      status: 'Active',
-      createdAt: new Date().toISOString(),
-    };
-    const rows = loadProducts();
-    saveProducts([record, ...rows]);
-    try { sessionStorage.setItem('loomwise-product-toast', 'created'); } catch { /* ignore */ }
-    onSaved();
+  // Shows the messages, then scrolls to the first wrong field in page order.
+  const showErrors = (next) => {
+    setErrors(next);
+    window.setTimeout(() => {
+      const first = [...document.querySelectorAll('[data-cp-err]')].find((el) => next[el.dataset.cpErr]);
+      if (!first) return;
+      first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      first.querySelector('input:not([type="file"]), textarea, button, [contenteditable="true"]')?.focus({ preventScroll: true });
+    }, 0);
   };
+
+  const onSave = async () => {
+    if (savingRef.current || isView) return;
+    if (!validate()) return;
+    savingRef.current = true;
+    setSaving(true);
+    const newFileIds = [];
+    const storeFile = async (file, name) => {
+      const meta = await putProductFile(file, name);
+      newFileIds.push(meta.id);
+      return meta;
+    };
+    try {
+      let sizeChartMeta;
+      if (sizeChart instanceof File) {
+        sizeChartMeta = await storeFile(sizeChart);
+      } else if (isClone) {
+        // The clone gets its own copy, so changing it never touches the original's file.
+        const original = await getProductFile(sizeChart.id);
+        if (!original?.blob) {
+          setSizeChart(null);
+          showErrors({ sizeChart: "The original's size chart file is not stored in this browser. Please upload it again." });
+          savingRef.current = false;
+          setSaving(false);
+          return;
+        }
+        sizeChartMeta = await storeFile(original.blob, original.name || sizeChart.name);
+      } else {
+        sizeChartMeta = sizeChart;
+      }
+
+      const imageMetas = [];
+      for (const image of images) {
+        if (image.file) {
+          const meta = await storeFile(image.file);
+          imageMetas.push({ id: image.id, name: image.name, fileId: meta.id });
+        } else if (image.fileId) {
+          const original = isClone ? await getProductFile(image.fileId) : null;
+          const fileId = original?.blob ? (await storeFile(original.blob, image.name)).id : image.fileId;
+          imageMetas.push({ id: image.id, name: image.name, fileId });
+        } else {
+          imageMetas.push({ id: image.id, name: image.name, url: image.url });
+        }
+      }
+
+      const now = new Date().toISOString();
+      const actor = user?.email || user?.name || 'Admin';
+      const values = {
+        styleId: styleId.trim(),
+        hsCode: hsCode.trim(),
+        productName: productName.trim(),
+        category,
+        fitType,
+        sleeveType,
+        sizeChart: sizeChartMeta,
+        sizeChartName: sizeChartMeta.name,
+        sizeChartId: sizeChartMeta.id,
+        shippingFee: shippingFee.trim(),
+        description: description.trim(),
+        features,
+        position: position.trim(),
+        catalogOrder: catalogOrder.trim(),
+        gender,
+        materials,
+        images: imageMetas,
+        basePrice: basePrice.trim(),
+        specSampleCount: specSampleCount.trim(),
+        moq: moq.trim(),
+        productUpcharge: productUpcharge.trim(),
+        manualThreshold: manualThreshold.trim(),
+        tiers,
+        skipDecoration,
+        decorations,
+        firstDecorationFree,
+        freeLogoLimit: freeLogoLimit.trim(),
+        applyUpchargeBelowMoq,
+        decorationUpcharge: decorationUpcharge.trim(),
+        singleSize,
+        sizes,
+        updatedBy: actor,
+        updatedAt: now,
+      };
+
+      if (isEdit) {
+        updateProduct(existing.productId, values);
+        await deleteUnusedProductFiles([existing.sizeChartId, ...(existing.images || []).map((image) => image?.fileId)]);
+      } else {
+        insertProduct({ ...values, status: 'Active', createdBy: actor, createdAt: now });
+      }
+      try {
+        sessionStorage.setItem('loomwise-product-toast', isEdit ? 'updated' : isClone ? 'cloned' : 'created');
+      } catch { /* the product is saved; only the message is lost */ }
+      onSaved();
+    } catch (err) {
+      console.error('Product save failed', err);
+      await deleteUnusedProductFiles(newFileIds);
+      showToast({ type: 'error', message: `Could not ${isEdit ? 'update' : 'save'} the product. Your changes are still here, please try again.` });
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
+  if (!isCreate && !existing) {
+    return (
+      <div className="cp-page">
+        <section className="cp-header-card">
+          <div className="cp-breadcrumb">
+            <button type="button" className="cp-breadcrumb__link" onClick={onBack}>Products</button>
+            <span className="cp-breadcrumb__sep" aria-hidden="true">&gt;</span>
+            <span className="cp-breadcrumb__current">{isView ? 'View Product' : isEdit ? 'Edit Product' : 'Clone Product'}</span>
+          </div>
+        </section>
+        <section className="cp-form-card">
+          <h2 className="cp-section-title">Product not found</h2>
+          <p className="cp-helper">The product you are looking for does not exist or was removed.</p>
+          <div className="cp-actions" style={{ marginTop: 16 }}>
+            <button type="button" className="cp-cancel-btn" onClick={onBack}>Back to Products</button>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="cp-page">
       <section className="cp-header-card">
         <div className="cp-breadcrumb">
           <button type="button" className="cp-breadcrumb__link" onClick={onBack}>Products</button>
-          <span className="cp-breadcrumb__sep">&gt;</span>
-          <span className="cp-breadcrumb__current">New Product</span>
+          <span className="cp-breadcrumb__sep" aria-hidden="true">&gt;</span>
+          <span className="cp-breadcrumb__current">{isView ? 'View Product' : isEdit ? 'Edit Product' : isClone ? 'Clone Product' : 'New Product'}</span>
         </div>
       </section>
 
-      <section className="cp-form-card">
+      <section className={`cp-form-card${isView ? ' cp-form-card--readonly' : ''}`}>
         {/* A) Basic Information */}
         <h2 className="cp-section-title">Basic Information</h2>
         <div className="cp-grid">
@@ -353,89 +532,101 @@ export default function CreateProduct({ onBack, onSaved }) {
             <input className="cp-input cp-input--readonly" value={productId} readOnly />
           </div>
           <div className="cp-field" data-cp-err="styleId">
-            <label className="cp-label">Style ID<span className="cp-req">*</span></label>
-            <input className={`cp-input${errors.styleId ? ' cp-input--err' : ''}`} placeholder="Enter style ID" value={styleId} onChange={(e) => { setStyleId(e.target.value); setErr('styleId', ''); }} />
+            <label className="cp-label" htmlFor="cp-styleId">Style ID{isView ? null : <span className="cp-req">*</span>}</label>
+            <input readOnly={isView} id="cp-styleId" className={`cp-input${errors.styleId ? ' cp-input--err' : ''}`} placeholder={ph('Enter style ID')} value={styleId} onChange={(e) => { setStyleId(e.target.value); setErr('styleId', ''); }} />
             {errors.styleId && <p className="cp-error">{errors.styleId}</p>}
           </div>
           <div className="cp-field" data-cp-err="hsCode">
-            <label className="cp-label">HS Code<span className="cp-req">*</span></label>
-            <input className={`cp-input${errors.hsCode ? ' cp-input--err' : ''}`} placeholder="Enter HS code" value={hsCode} onChange={(e) => { setHsCode(e.target.value); setErr('hsCode', ''); }} />
+            <label className="cp-label" htmlFor="cp-hsCode">HS Code{isView ? null : <span className="cp-req">*</span>}</label>
+            <input readOnly={isView} id="cp-hsCode" className={`cp-input${errors.hsCode ? ' cp-input--err' : ''}`} placeholder={ph('Enter HS code')} value={hsCode} onChange={(e) => { setHsCode(e.target.value); setErr('hsCode', ''); }} />
             {errors.hsCode && <p className="cp-error">{errors.hsCode}</p>}
           </div>
 
           <div className="cp-field" data-cp-err="productName">
-            <label className="cp-label">Product Name<span className="cp-req">*</span></label>
-            <input className={`cp-input${errors.productName ? ' cp-input--err' : ''}`} placeholder="Enter product name" value={productName} onChange={(e) => { setProductName(e.target.value); setErr('productName', ''); }} />
+            <label className="cp-label" htmlFor="cp-productName">Product Name{isView ? null : <span className="cp-req">*</span>}</label>
+            <input readOnly={isView} id="cp-productName" className={`cp-input${errors.productName ? ' cp-input--err' : ''}`} placeholder={ph('Enter product name')} value={productName} onChange={(e) => { setProductName(e.target.value); setErr('productName', ''); }} />
             {errors.productName && <p className="cp-error">{errors.productName}</p>}
           </div>
           <div className="cp-field" data-cp-err="category">
-            <label className="cp-label">Category<span className="cp-req">*</span></label>
-            <Dropdown id="cp-category" label="Category" options={CATEGORY_OPTIONS.map((v) => ({ value: v, label: v }))} value={category} placeholder="Select category" onChange={(v) => { setCategory(v); setErr('category', ''); }} className="cp-dd" />
+            <label className="cp-label" htmlFor="cp-category">Category{isView ? null : <span className="cp-req">*</span>}</label>
+            <Dropdown id="cp-category" label="Category" options={toProductOptions(CATEGORY_OPTIONS, src?.category)} value={category} placeholder={ph('Select category')} onChange={(v) => { setCategory(v); setErr('category', ''); }} className="cp-dd" {...dropdownProps} disabled={isView} />
             {errors.category && <p className="cp-error">{errors.category}</p>}
           </div>
           <div className="cp-field" data-cp-err="fitType">
-            <label className="cp-label">Fit Type<span className="cp-req">*</span></label>
-            <Dropdown id="cp-fit" label="Fit Type" options={FIT_OPTIONS.map((v) => ({ value: v, label: v }))} value={fitType} placeholder="Select fit type" onChange={(v) => { setFitType(v); setErr('fitType', ''); }} className="cp-dd" />
+            <label className="cp-label" htmlFor="cp-fitType">Fit Type{isView ? null : <span className="cp-req">*</span>}</label>
+            <Dropdown id="cp-fitType" label="Fit Type" options={toProductOptions(FIT_TYPE_OPTIONS, src?.fitType)} value={fitType} placeholder={ph('Select fit type')} onChange={(v) => { setFitType(v); setErr('fitType', ''); }} className="cp-dd" {...dropdownProps} disabled={isView} />
             {errors.fitType && <p className="cp-error">{errors.fitType}</p>}
           </div>
 
           <div className="cp-field" data-cp-err="sleeveType">
-            <label className="cp-label">Sleeve Type<span className="cp-req">*</span></label>
-            <Dropdown id="cp-sleeve" label="Sleeve Type" options={SLEEVE_OPTIONS.map((v) => ({ value: v, label: v }))} value={sleeveType} placeholder="Select sleeve type" onChange={(v) => { setSleeveType(v); setErr('sleeveType', ''); }} className="cp-dd" />
+            <label className="cp-label" htmlFor="cp-sleeveType">Sleeve Type{isView ? null : <span className="cp-req">*</span>}</label>
+            <Dropdown id="cp-sleeveType" label="Sleeve Type" options={toProductOptions(SLEEVE_TYPE_OPTIONS, src?.sleeveType)} value={sleeveType} placeholder={ph('Select sleeve type')} onChange={(v) => { setSleeveType(v); setErr('sleeveType', ''); }} className="cp-dd" {...dropdownProps} disabled={isView} />
             {errors.sleeveType && <p className="cp-error">{errors.sleeveType}</p>}
           </div>
           <div className="cp-field" data-cp-err="sizeChart">
-            <label className="cp-label">Size Chart<span className="cp-req">*</span></label>
+            <label className="cp-label" htmlFor="cp-sizeChart">Size Chart{isView ? null : <span className="cp-req">*</span>}</label>
             <div className={`cp-filebox${errors.sizeChart ? ' cp-filebox--err' : ''}`}>
-              <span className="cp-filebox__name">{sizeChart ? sizeChart.name : 'Choose File'}</span>
+              <button type="button" id="cp-sizeChart" className="cp-filebox__pick" onClick={() => sizeChartRef.current?.click()} disabled={isView}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span className={`cp-filebox__name${sizeChart ? ' cp-filebox__name--set' : ''}`} title={sizeChart?.name}>{sizeChart ? sizeChart.name : ph('Choose File')}</span>
+              </button>
               <div className="cp-filebox__actions">
-                <button type="button" className="cp-filebox__iconbtn" aria-label="Choose file" onClick={() => sizeChartRef.current?.click()}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                </button>
-                <button type="button" className="cp-filebox__iconbtn" aria-label="Upload file" onClick={() => sizeChartRef.current?.click()}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                </button>
+                {sizeChart && !isView && (
+                  <button type="button" className="cp-filebox__iconbtn cp-filebox__iconbtn--danger" aria-label="Remove size chart" title="Remove" onClick={removeSizeChart}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                )}
+                {sizeChart && (
+                  <button type="button" className="cp-filebox__iconbtn" aria-label="Download size chart" title="Download" onClick={downloadSizeChart}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  </button>
+                )}
+                {!isView && (
+                  <button type="button" className="cp-filebox__iconbtn" aria-label="Upload size chart" title="Upload" onClick={() => sizeChartRef.current?.click()}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  </button>
+                )}
               </div>
-              <input ref={sizeChartRef} type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="cp-filebox__input" onChange={(e) => { handleSizeChart(e.target.files?.[0]); e.target.value = ''; }} />
+              {!isView && <input ref={sizeChartRef} type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="cp-filebox__input" onChange={(e) => { handleSizeChart(e.target.files?.[0]); e.target.value = ''; }} />}
             </div>
-            <p className="cp-helper">Upload up to 1. Accepted file format - docx, pdf (max size - 10MB)</p>
+            {!isView && <p className="cp-helper">Upload upto 1 Accepted file format - docx, pdf (max size - 10MB)</p>}
             {errors.sizeChart && <p className="cp-error">{errors.sizeChart}</p>}
           </div>
           <div className="cp-field" data-cp-err="shippingFee">
-            <label className="cp-label">Shipping Fee per unit<span className="cp-req">*</span></label>
+            <label className="cp-label" htmlFor="cp-shippingFee">Shipping Fee per unit{isView ? null : <span className="cp-req">*</span>}</label>
             <div className={`cp-affix${errors.shippingFee ? ' cp-affix--err' : ''}`}>
               <span className="cp-affix__prefix">$</span>
-              <input className="cp-affix__input" placeholder="Enter shipping fee per unit" value={shippingFee} onChange={(e) => { setShippingFee(e.target.value.replace(/[^0-9.]/g, '')); setErr('shippingFee', ''); }} inputMode="decimal" />
+              <input readOnly={isView} id="cp-shippingFee" className="cp-affix__input" placeholder={ph('Enter shipping fee per unit')} value={shippingFee} onChange={(e) => { setShippingFee(e.target.value.replace(/[^0-9.]/g, '')); setErr('shippingFee', ''); }} inputMode="decimal" />
             </div>
             {errors.shippingFee && <p className="cp-error">{errors.shippingFee}</p>}
           </div>
 
           <div className="cp-field" data-cp-err="description">
-            <label className="cp-label">Product Description<span className="cp-req">*</span></label>
-            <textarea className={`cp-textarea${errors.description ? ' cp-input--err' : ''}`} placeholder="Enter product description" value={description} onChange={(e) => { setDescription(e.target.value); setErr('description', ''); }} />
+            <label className="cp-label" htmlFor="cp-description">Product Description{isView ? null : <span className="cp-req">*</span>}</label>
+            <textarea readOnly={isView} id="cp-description" className={`cp-textarea${errors.description ? ' cp-input--err' : ''}`} placeholder={ph('Enter product description')} value={description} onChange={(e) => { setDescription(e.target.value); setErr('description', ''); }} />
             {errors.description && <p className="cp-error">{errors.description}</p>}
           </div>
           <div className="cp-field" data-cp-err="features">
-            <label className="cp-label">Features<span className="cp-req">*</span></label>
+            <label className="cp-label" htmlFor="cp-features">Features{isView ? null : <span className="cp-req">*</span>}</label>
             <div className={errors.features ? 'cp-rte-wrap cp-rte-wrap--err' : 'cp-rte-wrap'}>
-              <RichTextEditor value={features} onChange={(v) => { setFeatures(v); setErr('features', ''); }} placeholder="Enter product features" />
+              <RichTextEditor id="cp-features" value={features} onChange={(v) => { setFeatures(v); setErr('features', ''); }} placeholder={ph('Enter product features')} disabled={isView} />
             </div>
             {errors.features && <p className="cp-error">{errors.features}</p>}
           </div>
           <div className="cp-field" data-cp-err="position">
-            <label className="cp-label">Position<span className="cp-req">*</span></label>
-            <input className={`cp-input${errors.position ? ' cp-input--err' : ''}`} placeholder="Enter position" value={position} onChange={(e) => { setPosition(e.target.value.replace(/[^0-9]/g, '')); setErr('position', ''); }} inputMode="numeric" />
+            <label className="cp-label" htmlFor="cp-position">Position{isView ? null : <span className="cp-req">*</span>}</label>
+            <input readOnly={isView} id="cp-position" className={`cp-input${errors.position ? ' cp-input--err' : ''}`} placeholder={ph('Enter position')} value={position} onChange={(e) => { setPosition(e.target.value.replace(/[^0-9]/g, '')); setErr('position', ''); }} inputMode="numeric" />
             {errors.position && <p className="cp-error">{errors.position}</p>}
           </div>
 
           <div className="cp-field" data-cp-err="catalogOrder">
-            <label className="cp-label">Catalog Order<span className="cp-req">*</span></label>
-            <input className={`cp-input${errors.catalogOrder ? ' cp-input--err' : ''}`} placeholder="Enter catalog order" value={catalogOrder} onChange={(e) => { setCatalogOrder(e.target.value.replace(/[^0-9]/g, '')); setErr('catalogOrder', ''); }} inputMode="numeric" />
+            <label className="cp-label" htmlFor="cp-catalogOrder">Catalog Order{isView ? null : <span className="cp-req">*</span>}</label>
+            <input readOnly={isView} id="cp-catalogOrder" className={`cp-input${errors.catalogOrder ? ' cp-input--err' : ''}`} placeholder={ph('Enter catalog order')} value={catalogOrder} onChange={(e) => { setCatalogOrder(e.target.value.replace(/[^0-9]/g, '')); setErr('catalogOrder', ''); }} inputMode="numeric" />
             {errors.catalogOrder && <p className="cp-error">{errors.catalogOrder}</p>}
           </div>
           <div className="cp-field" data-cp-err="gender">
-            <label className="cp-label">Gender<span className="cp-req">*</span></label>
-            <Dropdown id="cp-gender" label="Gender" options={GENDER_OPTIONS.map((v) => ({ value: v, label: v }))} value={gender} placeholder="Select gender" onChange={(v) => { setGender(v); setErr('gender', ''); }} className="cp-dd" />
+            <label className="cp-label" htmlFor="cp-gender">Gender{isView ? null : <span className="cp-req">*</span>}</label>
+            <Dropdown id="cp-gender" label="Gender" options={toProductOptions(GENDER_OPTIONS, src?.gender)} value={gender} placeholder={ph('Select gender')} onChange={(v) => { setGender(v); setErr('gender', ''); }} className="cp-dd" {...dropdownProps} disabled={isView} />
             {errors.gender && <p className="cp-error">{errors.gender}</p>}
           </div>
         </div>
@@ -450,22 +641,22 @@ export default function CreateProduct({ onBack, onSaved }) {
           </div>
           {materials.map((row, idx) => (
             <div className="cp-mat-row" key={idx}>
-              <Dropdown id={`cp-mat-${idx}`} label="Material" options={MATERIAL_OPTIONS.map((v) => ({ value: v, label: v }))} value={row.material} placeholder="Select material" onChange={(v) => updateMaterial(idx, 'material', v)} className="cp-dd cp-dd--sm" />
-              <Dropdown id={`cp-uom-${idx}`} label="UOM" options={UOM_OPTIONS.map((v) => ({ value: v, label: v }))} value={row.uom} placeholder="Select UOM" onChange={(v) => updateMaterial(idx, 'uom', v)} className="cp-dd cp-dd--sm" />
-              <input className="cp-input cp-input--sm" placeholder="Enter quantity" value={row.quantity} onChange={(e) => updateMaterial(idx, 'quantity', e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" />
-              <button type="button" className="cp-icon-btn cp-icon-btn--danger" aria-label="Remove material" onClick={() => removeMaterial(idx)} disabled={materials.length === 1}>
+              <Dropdown id={`cp-mat-${idx}`} label="Material" options={toProductOptions(MATERIAL_OPTIONS, row.material)} value={row.material} placeholder={ph('Select material')} onChange={(v) => updateMaterial(idx, 'material', v)} className="cp-dd cp-dd--sm" {...dropdownProps} disabled={isView} />
+              <Dropdown id={`cp-uom-${idx}`} label="UOM" options={toProductOptions(UOM_OPTIONS, row.uom)} value={row.uom} placeholder={ph('Select UOM')} onChange={(v) => updateMaterial(idx, 'uom', v)} className="cp-dd cp-dd--sm" {...dropdownProps} disabled={isView} />
+              <input readOnly={isView} className="cp-input cp-input--sm" placeholder={ph('Enter quantity')} value={row.quantity} onChange={(e) => updateMaterial(idx, 'quantity', e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" />
+              <button type="button" className="cp-icon-btn cp-icon-btn--danger" aria-label="Remove material" onClick={() => removeMaterial(idx)} disabled={materials.length === 1 || isView}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
               </button>
             </div>
           ))}
         </div>
-        <button type="button" className="cp-add-outline" onClick={addMaterial}>Add Material</button>
+        <button type="button" className="cp-add-outline" onClick={addMaterial} disabled={isView}>Add Material</button>
 
         <div className="cp-divider" />
 
         {/* C) Product Images */}
         <h2 className="cp-section-title">Product Images</h2>
-        <div
+        {!isView && <div
           className={`cp-dropzone${dragOver ? ' cp-dropzone--over' : ''}`}
           onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
@@ -481,13 +672,16 @@ export default function CreateProduct({ onBack, onSaved }) {
           <p className="cp-dropzone__text"><span className="cp-dropzone__link">Browse</span> or drag &amp; drop</p>
           <p className="cp-dropzone__hint">Accepted file format - jpg, png (max size - 16MB)</p>
           <input ref={imageRef} type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple className="cp-filebox__input" onChange={(e) => { addImages(e.target.files); e.target.value = ''; }} />
-        </div>
+        </div>}
+        {isView && images.length === 0 && <p className="cp-helper">No images</p>}
         {images.length > 0 && (
           <div className="cp-thumbs">
             {images.map((img) => (
               <div className="cp-thumb" key={img.id}>
-                <img src={img.url} alt={img.name} className="cp-thumb__img" />
-                <button type="button" className="cp-thumb__remove" aria-label={`Remove ${img.name}`} onClick={(e) => { e.stopPropagation(); removeImage(img.id); }}>×</button>
+                {img.url
+                  ? <img src={img.url} alt={img.name} className="cp-thumb__img" />
+                  : <span className="cp-thumb__name" title={img.name}>{img.name}</span>}
+                {!isView && <button type="button" className="cp-thumb__remove" aria-label={`Remove ${img.name}`} onClick={(e) => { e.stopPropagation(); removeImage(img.id); }}>×</button>}
               </div>
             ))}
           </div>
@@ -502,31 +696,31 @@ export default function CreateProduct({ onBack, onSaved }) {
             <label className="cp-label">Suggested Selling Price</label>
             <div className="cp-affix">
               <span className="cp-affix__prefix">$</span>
-              <input className="cp-affix__input" placeholder="Enter base price" value={basePrice} onChange={(e) => setBasePrice(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" />
+              <input readOnly={isView} className="cp-affix__input" placeholder={ph('Enter base price')} value={basePrice} onChange={(e) => setBasePrice(e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" />
             </div>
           </div>
           <div className="cp-field" data-cp-err="specSampleCount">
-            <label className="cp-label">No of Spec Sample<span className="cp-req">*</span></label>
-            <input className={`cp-input${errors.specSampleCount ? ' cp-input--err' : ''}`} type="number" min="0" placeholder="Enter number" value={specSampleCount} onChange={(e) => { setSpecSampleCount(e.target.value); setErr('specSampleCount', ''); }} />
+            <label className="cp-label" htmlFor="cp-specSampleCount">No of Spec Sample{isView ? null : <span className="cp-req">*</span>}</label>
+            <input readOnly={isView} id="cp-specSampleCount" className={`cp-input${errors.specSampleCount ? ' cp-input--err' : ''}`} type="number" min="0" placeholder={ph('Enter number')} value={specSampleCount} onChange={(e) => { setSpecSampleCount(e.target.value); setErr('specSampleCount', ''); }} />
             {errors.specSampleCount && <p className="cp-error">{errors.specSampleCount}</p>}
           </div>
           <div className="cp-field" data-cp-err="moq">
-            <label className="cp-label">Product MOQ<span className="cp-req">*</span></label>
-            <input className={`cp-input${errors.moq ? ' cp-input--err' : ''}`} placeholder="Enter MOQ" value={moq} onChange={(e) => { setMoq(e.target.value.replace(/[^0-9]/g, '')); setErr('moq', ''); }} inputMode="numeric" />
+            <label className="cp-label" htmlFor="cp-moq">Product MOQ{isView ? null : <span className="cp-req">*</span>}</label>
+            <input readOnly={isView} id="cp-moq" className={`cp-input${errors.moq ? ' cp-input--err' : ''}`} placeholder={ph('Enter MOQ')} value={moq} onChange={(e) => { setMoq(e.target.value.replace(/[^0-9]/g, '')); setErr('moq', ''); }} inputMode="numeric" />
             {errors.moq && <p className="cp-error">{errors.moq}</p>}
           </div>
 
           <div className="cp-field" data-cp-err="productUpcharge">
-            <label className="cp-label">Product Upcharge<span className="cp-req">*</span></label>
+            <label className="cp-label" htmlFor="cp-productUpcharge">Product Upcharge{isView ? null : <span className="cp-req">*</span>}</label>
             <div className={`cp-affix${errors.productUpcharge ? ' cp-affix--err' : ''}`}>
               <span className="cp-affix__prefix">$</span>
-              <input className="cp-affix__input" placeholder="Enter amount" value={productUpcharge} onChange={(e) => { setProductUpcharge(e.target.value.replace(/[^0-9.]/g, '')); setErr('productUpcharge', ''); }} inputMode="decimal" />
+              <input readOnly={isView} id="cp-productUpcharge" className="cp-affix__input" placeholder={ph('Enter amount')} value={productUpcharge} onChange={(e) => { setProductUpcharge(e.target.value.replace(/[^0-9.]/g, '')); setErr('productUpcharge', ''); }} inputMode="decimal" />
             </div>
             {errors.productUpcharge && <p className="cp-error">{errors.productUpcharge}</p>}
           </div>
           <div className="cp-field" data-cp-err="manualThreshold">
-            <label className="cp-label">Manual processing threshold quantity<span className="cp-req">*</span></label>
-            <input className={`cp-input${errors.manualThreshold ? ' cp-input--err' : ''}`} placeholder="Enter quantity" value={manualThreshold} onChange={(e) => { setManualThreshold(e.target.value.replace(/[^0-9]/g, '')); setErr('manualThreshold', ''); }} inputMode="numeric" />
+            <label className="cp-label" htmlFor="cp-manualThreshold">Manual processing threshold quantity{isView ? null : <span className="cp-req">*</span>}</label>
+            <input readOnly={isView} id="cp-manualThreshold" className={`cp-input${errors.manualThreshold ? ' cp-input--err' : ''}`} placeholder={ph('Enter quantity')} value={manualThreshold} onChange={(e) => { setManualThreshold(e.target.value.replace(/[^0-9]/g, '')); setErr('manualThreshold', ''); }} inputMode="numeric" />
             {errors.manualThreshold && <p className="cp-error">{errors.manualThreshold}</p>}
           </div>
         </div>
@@ -543,40 +737,40 @@ export default function CreateProduct({ onBack, onSaved }) {
                 {isFirst ? (
                   <input className="cp-input cp-input--sm cp-input--readonly" value="Tier 1" readOnly />
                 ) : (
-                  <input className="cp-input cp-input--sm" placeholder="Enter tier name" value={tier.name} onChange={(e) => updateTier(idx, 'name', e.target.value)} />
+                  <input readOnly={isView} className="cp-input cp-input--sm" placeholder={ph('Enter tier name')} value={tier.name} onChange={(e) => updateTier(idx, 'name', e.target.value)} />
                 )}
                 <input className="cp-input cp-input--sm cp-input--readonly" value={isFirst ? '1' : tier.min} readOnly />
-                <input className="cp-input cp-input--sm" placeholder="Enter max" value={tier.max} onChange={(e) => updateTier(idx, 'max', e.target.value.replace(/[^0-9]/g, ''))} inputMode="numeric" />
+                <input readOnly={isView} className="cp-input cp-input--sm" placeholder={ph('Enter max')} value={tier.max} onChange={(e) => updateTier(idx, 'max', e.target.value.replace(/[^0-9]/g, ''))} inputMode="numeric" />
                 <div className="cp-affix cp-affix--sm">
                   <span className="cp-affix__prefix">$</span>
-                  <input className="cp-affix__input" placeholder="0.00" value={tier.price} onChange={(e) => updateTier(idx, 'price', e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" />
+                  <input readOnly={isView} className="cp-affix__input" placeholder={ph('0.00')} value={tier.price} onChange={(e) => updateTier(idx, 'price', e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" />
                 </div>
                 <div className="cp-affix cp-affix--sm cp-affix--right">
-                  <input className="cp-affix__input" placeholder="0" value={tier.discount} onChange={(e) => updateTier(idx, 'discount', e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" />
+                  <input readOnly={isView} className="cp-affix__input" placeholder={ph('0')} value={tier.discount} onChange={(e) => updateTier(idx, 'discount', e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" />
                   <span className="cp-affix__suffix">%</span>
                 </div>
                 <div className="cp-affix cp-affix--sm cp-affix--readonly">
                   <span className="cp-affix__prefix">$</span>
-                  <input className="cp-affix__input" value={final} readOnly placeholder="0.00" />
+                  <input className="cp-affix__input" value={final} readOnly placeholder={ph('0.00')} />
                 </div>
-                <button type="button" className="cp-icon-btn cp-icon-btn--danger" aria-label="Remove tier" onClick={() => removeTier(idx)} disabled={tiers.length === 1}>
+                <button type="button" className="cp-icon-btn cp-icon-btn--danger" aria-label="Remove tier" onClick={() => removeTier(idx)} disabled={tiers.length === 1 || isView}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                 </button>
               </div>
             );
           })}
         </div>
-        <button type="button" className="cp-add-outline" onClick={addTier}>Add Tier</button>
+        <button type="button" className="cp-add-outline" onClick={addTier} disabled={isView}>Add Tier</button>
 
         <div className="cp-divider" />
 
         {/* E) Decoration Options */}
         <div className="cp-section-row">
           <h2 className="cp-section-title cp-section-title--no-mb">Decoration Options</h2>
-          <button type="button" className="cp-primary-btn" onClick={openDecoModal} disabled={skipDecoration}>Add Decoration Options</button>
+          <button type="button" className="cp-primary-btn" onClick={openDecoModal} disabled={skipDecoration || isView}>Add Decoration Options</button>
         </div>
         <div className="cp-toggle-row">
-          <Toggle checked={skipDecoration} onChange={setSkipDecoration} />
+          <Toggle checked={skipDecoration} onChange={setSkipDecoration} disabled={isView} />
           <span className="cp-toggle-row__text">Turn this on to skip selecting decoration options. Decoration table and MOQ-based charges will be disabled.</span>
         </div>
         <div className={`cp-deco-table${skipDecoration ? ' cp-deco-table--disabled' : ''}`}>
@@ -592,7 +786,7 @@ export default function CreateProduct({ onBack, onSaved }) {
                 <span className="cp-deco-cell">{d.moq || '-'}</span>
                 <span className="cp-deco-cell">{d.charge ? `$${d.charge}` : '-'}</span>
                 <span className="cp-deco-cell">{d.visible ? 'Yes' : 'No'}</span>
-                <button type="button" className="cp-icon-btn cp-icon-btn--danger" aria-label="Remove decoration" onClick={() => removeDeco(idx)} disabled={skipDecoration}>
+                <button type="button" className="cp-icon-btn cp-icon-btn--danger" aria-label="Remove decoration" onClick={() => removeDeco(idx)} disabled={skipDecoration || isView}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                 </button>
               </div>
@@ -601,35 +795,37 @@ export default function CreateProduct({ onBack, onSaved }) {
         </div>
 
         <div className="cp-grid cp-grid--top-gap">
-          <div className="cp-field">
-            <label className="cp-label">Is the first decoration/branding location free of charge?<span className="cp-req">*</span></label>
+          <div className="cp-field" data-cp-err="firstDecorationFree">
+            <label className="cp-label">Is the first decoration/branding location free of charge?{isView ? null : <span className="cp-req">*</span>}</label>
             <div className="cp-radio-group">
-              <Radio name="firstFree" value="yes" checked={firstDecorationFree === 'yes'} onChange={setFirstDecorationFree} label="Yes" />
-              <Radio name="firstFree" value="no" checked={firstDecorationFree === 'no'} onChange={setFirstDecorationFree} label="No" />
+              <Radio name="firstFree" value="yes" checked={firstDecorationFree === 'yes'} onChange={(v) => { setFirstDecorationFree(v); setErr('firstDecorationFree', ''); }} label="Yes" disabled={isView} />
+              <Radio name="firstFree" value="no" checked={firstDecorationFree === 'no'} onChange={(v) => { setFirstDecorationFree(v); setErr('firstDecorationFree', ''); }} label="No" disabled={isView} />
             </div>
+            {errors.firstDecorationFree && <p className="cp-error">{errors.firstDecorationFree}</p>}
           </div>
           <div className="cp-field" data-cp-err="freeLogoLimit">
-            <label className="cp-label">Free Logo Placement Limit<span className="cp-req">*</span></label>
-            <input className={`cp-input${errors.freeLogoLimit ? ' cp-input--err' : ''}`} placeholder="Enter limit" value={freeLogoLimit} onChange={(e) => { setFreeLogoLimit(e.target.value.replace(/[^0-9]/g, '')); setErr('freeLogoLimit', ''); }} inputMode="numeric" />
+            <label className="cp-label" htmlFor="cp-freeLogoLimit">Free Logo Placement Limit{isView ? null : <span className="cp-req">*</span>}</label>
+            <input readOnly={isView} id="cp-freeLogoLimit" className={`cp-input${errors.freeLogoLimit ? ' cp-input--err' : ''}`} placeholder={ph('Enter limit')} value={freeLogoLimit} onChange={(e) => { setFreeLogoLimit(e.target.value.replace(/[^0-9]/g, '')); setErr('freeLogoLimit', ''); }} inputMode="numeric" />
             {errors.freeLogoLimit && <p className="cp-error">{errors.freeLogoLimit}</p>}
           </div>
           <div className="cp-field" />
         </div>
         <div className="cp-grid">
-          <div className="cp-field">
-            <label className="cp-label">Apply additional charge if decoration quantity &lt; MOQ?<span className="cp-req">*</span></label>
+          <div className="cp-field" data-cp-err="applyUpchargeBelowMoq">
+            <label className="cp-label">Apply additional charge if decoration quantity &lt; MOQ?{isView ? null : <span className="cp-req">*</span>}</label>
             <div className="cp-radio-group">
-              <Radio name="applyUpcharge" value="yes" checked={applyUpchargeBelowMoq === 'yes'} onChange={setApplyUpchargeBelowMoq} label="Yes" />
-              <Radio name="applyUpcharge" value="no" checked={applyUpchargeBelowMoq === 'no'} onChange={setApplyUpchargeBelowMoq} label="No" />
+              <Radio name="applyUpcharge" value="yes" checked={applyUpchargeBelowMoq === 'yes'} onChange={(v) => { setApplyUpchargeBelowMoq(v); setErr('applyUpchargeBelowMoq', ''); }} label="Yes" disabled={isView} />
+              <Radio name="applyUpcharge" value="no" checked={applyUpchargeBelowMoq === 'no'} onChange={(v) => { setApplyUpchargeBelowMoq(v); setErr('applyUpchargeBelowMoq', ''); }} label="No" disabled={isView} />
             </div>
+            {errors.applyUpchargeBelowMoq && <p className="cp-error">{errors.applyUpchargeBelowMoq}</p>}
           </div>
           <div className="cp-field" data-cp-err="decorationUpcharge">
-            <label className="cp-label">Decoration Upcharge<span className="cp-req">*</span></label>
+            <label className="cp-label" htmlFor="cp-decorationUpcharge">Decoration Upcharge{isView ? null : <span className="cp-req">*</span>}</label>
             <div className={`cp-affix${errors.decorationUpcharge ? ' cp-affix--err' : ''}`}>
               <span className="cp-affix__prefix">$</span>
-              <input className="cp-affix__input" placeholder="Enter amount" value={decorationUpcharge} onChange={(e) => { setDecorationUpcharge(e.target.value.replace(/[^0-9.]/g, '')); setErr('decorationUpcharge', ''); }} inputMode="decimal" />
+              <input readOnly={isView} id="cp-decorationUpcharge" className="cp-affix__input" placeholder={ph('Enter amount')} value={decorationUpcharge} onChange={(e) => { setDecorationUpcharge(e.target.value.replace(/[^0-9.]/g, '')); setErr('decorationUpcharge', ''); }} inputMode="decimal" />
             </div>
-            <p className="cp-helper cp-helper--warn"><span className="cp-req">*</span>Free decoration placements will also have decoration upcharge based on MOQ</p>
+            <p className="cp-helper cp-helper--warn">{isView ? null : <span className="cp-req">*</span>}Free decoration placements will also have decoration upcharge based on MOQ</p>
             {errors.decorationUpcharge && <p className="cp-error">{errors.decorationUpcharge}</p>}
           </div>
           <div className="cp-field" />
@@ -640,7 +836,7 @@ export default function CreateProduct({ onBack, onSaved }) {
         {/* F) Sizes & Upcharge */}
         <h2 className="cp-section-title">Sizes &amp; Upcharge</h2>
         <div className="cp-toggle-row">
-          <Toggle checked={singleSize} onChange={setSingleSize} />
+          <Toggle checked={singleSize} onChange={setSingleSize} disabled={isView} />
           <span className="cp-toggle-row__text">Turn this on if the product comes in a single size. All size-related settings will be disabled.</span>
         </div>
         <div className={`cp-size-table${singleSize ? ' cp-size-table--disabled' : ''}`}>
@@ -649,27 +845,31 @@ export default function CreateProduct({ onBack, onSaved }) {
           </div>
           {sizes.map((row, idx) => (
             <div className="cp-size-row" key={idx}>
-              <Dropdown id={`cp-size-${idx}`} label="Size" options={SIZE_OPTIONS.map((v) => ({ value: v, label: v }))} value={row.size} placeholder="Select size" onChange={(v) => updateSizeRow(idx, 'size', v)} className="cp-dd cp-dd--sm" disabled={singleSize} />
+              <Dropdown id={`cp-size-${idx}`} label="Size" options={toProductOptions(SIZE_OPTIONS, row.size)} value={row.size} placeholder={ph('Select size')} onChange={(v) => updateSizeRow(idx, 'size', v)} className="cp-dd cp-dd--sm" {...dropdownProps} disabled={singleSize || isView} />
               <div className="cp-size-toggle-cell">
-                <Toggle checked={row.upchargeApplicable} onChange={(v) => updateSizeRow(idx, 'upchargeApplicable', v)} disabled={singleSize} />
+                <Toggle checked={row.upchargeApplicable} onChange={(v) => updateSizeRow(idx, 'upchargeApplicable', v)} disabled={singleSize || isView} />
               </div>
               <div className={`cp-affix cp-affix--sm${(!row.upchargeApplicable || singleSize) ? ' cp-affix--disabled' : ''}`}>
                 <span className="cp-affix__prefix">$</span>
-                <input className="cp-affix__input" placeholder="Enter upcharge price" value={row.upchargePrice} onChange={(e) => updateSizeRow(idx, 'upchargePrice', e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" disabled={!row.upchargeApplicable || singleSize} />
+                <input readOnly={isView} className="cp-affix__input" placeholder={ph('Enter upcharge price')} value={row.upchargePrice} onChange={(e) => updateSizeRow(idx, 'upchargePrice', e.target.value.replace(/[^0-9.]/g, ''))} inputMode="decimal" disabled={!row.upchargeApplicable || singleSize || isView} />
               </div>
-              <button type="button" className="cp-icon-btn cp-icon-btn--danger" aria-label="Remove size" onClick={() => removeSizeRow(idx)} disabled={singleSize || sizes.length === 1}>
+              <button type="button" className="cp-icon-btn cp-icon-btn--danger" aria-label="Remove size" onClick={() => removeSizeRow(idx)} disabled={singleSize || sizes.length === 1 || isView}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
               </button>
             </div>
           ))}
         </div>
-        <button type="button" className="cp-add-outline" onClick={addSizeRow} disabled={singleSize}>Add Size</button>
+        <button type="button" className="cp-add-outline" onClick={addSizeRow} disabled={singleSize || isView}>Add Size</button>
 
-        <div className="cp-divider" />
-        <div className="cp-actions">
-          <button type="button" className="cp-save-btn" onClick={onSave}>Save</button>
-          <button type="button" className="cp-cancel-btn" onClick={onBack}>Cancel</button>
-        </div>
+        {!isView && (
+          <>
+            <div className="cp-divider" />
+            <div className="cp-actions">
+              <button type="button" className="cp-save-btn" onClick={onSave} disabled={saving}>{saving ? (isEdit ? 'Updating...' : 'Saving...') : (isEdit ? 'Update' : 'Save')}</button>
+              <button type="button" className="cp-cancel-btn" onClick={onBack} disabled={saving}>Cancel</button>
+            </div>
+          </>
+        )}
       </section>
 
       {showDecoModal && (
@@ -684,7 +884,7 @@ export default function CreateProduct({ onBack, onSaved }) {
             <div className="cf-modal__body" style={{ maxHeight: 'none' }}>
               <div className="cp-modal-grid">
                 <div className="cp-field">
-                  <label className="cp-label">Decoration Type<span className="cp-req">*</span></label>
+                  <label className="cp-label">Decoration Type{isView ? null : <span className="cp-req">*</span>}</label>
                   <input className={`cp-input${decoError ? ' cp-input--err' : ''}`} placeholder="Enter decoration type" value={decoDraft.type} onChange={(e) => { setDecoDraft((p) => ({ ...p, type: e.target.value })); setDecoError(''); }} />
                   {decoError && <p className="cp-error">{decoError}</p>}
                 </div>

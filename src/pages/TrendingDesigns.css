@@ -1,6 +1,8 @@
 ﻿.td-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
+  min-width: 0;
 }
 
 .td-api-error {
@@ -33,14 +35,18 @@
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
+  container-type: inline-size;
+  container-name: td-header;
 }
 
 .td-header-card__left {
   display: flex;
   align-items: center;
   gap: 16px;
-  flex-wrap: wrap;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
 .td-title {
@@ -70,7 +76,8 @@
   display: flex;
   align-items: center;
   gap: 18px;
-  flex-wrap: wrap;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
 }
 
 .td-icon-btn {
@@ -108,9 +115,12 @@
   font-family: var(--font-sans);
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
+  box-sizing: border-box;
 }
 .td-primary-btn:hover {
   background: #EA580C;
@@ -127,21 +137,62 @@
   margin-top: -1px;
 }
 
+/* Scale the header down when the sidebar or zoom narrows the content column */
+@container td-header (max-width: 780px) {
+  .td-header-card {
+    padding: 18px 20px;
+    gap: 12px;
+  }
+  .td-header-card__left { gap: 10px; }
+  .td-header-card__right { gap: 10px; }
+  .td-title { font-size: 26px; }
+  .td-count-badge { min-height: 30px; padding: 5px 12px; font-size: 13px; }
+  .td-icon-btn { width: 38px; height: 38px; }
+  .td-primary-btn { height: 48px; padding: 0 22px; font-size: 15px; gap: 8px; }
+  .td-primary-btn__plus { font-size: 19px; }
+}
+
+@container td-header (max-width: 520px) {
+  .td-header-card {
+    padding: 14px 16px;
+    gap: 8px;
+  }
+  .td-header-card__left { gap: 8px; }
+  .td-header-card__right { gap: 8px; }
+  .td-title { font-size: 19px; }
+  .td-count-badge { min-height: 26px; padding: 4px 10px; font-size: 12px; }
+  .td-icon-btn { width: 32px; height: 32px; }
+  .td-primary-btn { height: 40px; padding: 0 14px; font-size: 13px; gap: 6px; }
+  .td-primary-btn__plus { font-size: 16px; }
+}
+
 /* Table card / RecordsTable overrides */
+.td-table-area {
+  min-width: 0;
+}
+
 .td-table-area .rt-card {
   border-radius: 16px;
+  min-width: 0;
 }
 
 .td-table-area .rt-search {
-  width: 670px;
-  max-width: 100%;
-  flex: 0 1 670px;
+  width: auto;
+  max-width: 670px;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .td-table-area .rt-search__input {
   height: 52px;
   border-radius: 999px;
   font-size: 16px;
+}
+
+.td-table-area .rt-pill-btn {
+  height: 52px;
+  padding: 0 24px;
+  font-size: 1rem;
 }
 
 .td-table-area .rt-th {

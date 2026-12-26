@@ -1,41 +1,68 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import Dropdown from '../components/Dropdown';
 import DatePicker from '../components/DatePicker';
 import Toast, { useToast } from '../components/Toast';
-import { DISTRIBUTORS } from '../data/distributors';
+import { QUOTE_DISTRIBUTORS, QUOTE_PAYMENT_TERMS, QUOTE_COUNTRIES } from '../data/quoteOptions';
+import { getQuoteStatesForCountry, getQuoteCitiesForState } from '../data/quoteLocationData';
 import { loadOrders } from '../data/orders';
-import { fetchVendors } from '../data/vendorsStore';
+import { VENDOR_DROPDOWN_OPTIONS, getVendorById } from '../data/vendorOptions';
 import { loadPurchaseOrders, savePurchaseOrders, getNextPurchaseOrderNumber } from '../data/purchaseOrders';
 import { upsertMilestoneForPurchaseOrder } from '../data/productionMilestones';
 import './CreatePurchaseOrder.css';
 
 const STEPS = ['Order Details', 'Design Files', 'Item Details'];
-const PAYMENT_TERMS = ['Pre-payment', 'Net 15', 'Net 30', 'Net 45', 'Net 60'];
+const PAYMENT_TERMS = QUOTE_PAYMENT_TERMS;
+const VENDOR_OPTIONS = VENDOR_DROPDOWN_OPTIONS;
 const PROCESS_FLOWS = ['Cut & Sew', 'Knitting', 'Dyeing', 'Printing', 'Embroidery', 'Sublimation'];
 const WAREHOUSE_ADDRESS = { country: 'India', state: 'Tamil Nadu', city: 'Tiruppur', address1: 'Warehouse 1, Industrial Area', address2: '', zipcode: '641604' };
-const COUNTRY_STATE_CITY = {
-  India: { 'Tamil Nadu': ['Coimbatore', 'Chennai', 'Tiruppur'], Karnataka: ['Bengaluru', 'Mysuru'], Maharashtra: ['Mumbai', 'Pune'] },
-  'United States': { California: ['Los Angeles', 'San Francisco'], Texas: ['Austin', 'Dallas'], 'New York': ['New York City', 'Buffalo'] },
-  'United Kingdom': { England: ['London', 'Manchester'], Scotland: ['Edinburgh', 'Glasgow'] },
-};
 const DISTRIBUTOR_DETAILS = {
-  'CNT001': { address1: '12 Market Street', address2: '', country: 'United States', state: 'California', city: 'Los Angeles', zipcode: '90001' },
-  'CNT003': { address1: '44 Sunset Blvd', address2: 'Suite 5', country: 'United States', state: 'California', city: 'Los Angeles', zipcode: '90028' },
+  'vendor_relations@yzcalo.com': { address1: '12 Market Street', address2: '', country: 'United States', state: 'California', city: 'Los Angeles', zipcode: '90001' },
+  'bprady@yzcalo.com': { address1: '44 Sunset Blvd', address2: 'Suite 5', country: 'United States', state: 'California', city: 'Los Angeles', zipcode: '90028' },
 };
 function detailsForDistributor(id) { return DISTRIBUTOR_DETAILS[id] || { address1: '', address2: '', country: '', state: '', city: '', zipcode: '' }; }
 function toIso(d) { const y=d.getFullYear(); const m=String(d.getMonth()+1).padStart(2,'0'); const day=String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${day}`; }
-function vendorLabel(v) { return v?.vendorName || v?.companyName || v?.name || v?.vendorId || 'Vendor'; }
+function vendorLabel(v) { return v?.vendorName || v?.companyName || v?.name || v?.legalBusinessName || v?.legalName || v?.vendorId || 'Vendor'; }
 function vendorContacts(v) {
-  const contacts = Array.isArray(v?.contacts) ? v.contacts : [];
-  const list = contacts.length ? contacts : (v?.contactPersonName ? [{ name: v.contactPersonName, email: v.email || v.contactEmail || '', phone: v.phone || v.contactPhone || '' }] : []);
-  return list.map((c, i) => ({ value: String(i), label: c.name || c.contactName || `Contact ${i+1}`, email: c.email || c.contactEmail || '', phone: c.phone || c.contactPhone || c.mobile || '' }));
+  const list = Array.isArray(v?.contacts) ? [...v.contacts] : [];
+  const primaryName = [v?.primaryContactFirstName, v?.primaryContactLastName].filter(Boolean).join(' ');
+  const procurementName = [v?.procurementFirstName, v?.procurementLastName].filter(Boolean).join(' ');
+  if (primaryName || v?.primaryContactEmail) {
+    list.push({
+      name: primaryName,
+      email: v?.primaryContactEmail || v?.email || '',
+      phone: [v?.primaryContactPhoneCode, v?.primaryContactPhoneNumber].filter(Boolean).join(' '),
+    });
+  }
+  if (procurementName || v?.procurementEmail) {
+    list.push({
+      name: procurementName,
+      email: v?.procurementEmail || '',
+      phone: [v?.procurementPhoneCode, v?.procurementPhoneNumber].filter(Boolean).join(' '),
+    });
+  }
+  if (list.length === 0 && v?.contactPersonName) {
+    list.push({ name: v.contactPersonName, email: v.email || v.contactEmail || '', phone: v.phone || v.contactPhone || '' });
+  }
+  const seen = new Set();
+  return list.flatMap((contact, index) => {
+    const label = contact?.name || contact?.contactName || '';
+    const email = contact?.email || contact?.contactEmail || '';
+    const phone = contact?.phone || contact?.contactPhone || contact?.mobile || '';
+    if (!label || (!email && !phone)) return [];
+    const key = `${label.toLowerCase()}|${email.toLowerCase()}|${phone}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ value: email || `${key}-${index}`, label, email, phone }];
+  });
 }
 
 export default function CreatePurchaseOrder({ onBack, onSaved }) {
   const { toast, showToast, hideToast } = useToast(2800);
+  const savingRef = useRef(false);
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState({});
-  const [vendors, setVendors] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const [poNumber] = useState(() => getNextPurchaseOrderNumber(loadPurchaseOrders()));
   const [createdOn, setCreatedOn] = useState(() => toIso(new Date()));
@@ -54,31 +81,29 @@ export default function CreatePurchaseOrder({ onBack, onSaved }) {
   const [address, setAddress] = useState({ ...WAREHOUSE_ADDRESS });
   const [processFlow, setProcessFlow] = useState('');
 
-  useEffect(() => { fetchVendors().then(setVendors).catch(() => setVendors([])); }, []);
-
   const orders = useMemo(() => loadOrders(), []);
-  const distributorOptions = useMemo(() => DISTRIBUTORS.map((d) => ({ value: d.id, label: d.label || `${d.name} (${d.id})` })), []);
-  const vendorOptions = useMemo(() => vendors.map((v) => ({ value: v.vendorId || v.id || vendorLabel(v), label: `${vendorLabel(v)}${v.vendorId ? ` (${v.vendorId})` : ''}` })), [vendors]);
-  const selectedVendor = vendors.find((v) => (v.vendorId || v.id || vendorLabel(v)) === vendorId);
-  const contactOptions = useMemo(() => vendorContacts(selectedVendor), [selectedVendor]);
-  const selectedDistributor = DISTRIBUTORS.find((d) => d.id === distributorId);
+  const distributorOptions = useMemo(() => QUOTE_DISTRIBUTORS.map((d) => ({ value: d.email, label: d.label })), []);
+  const vendorOptions = VENDOR_OPTIONS;
+  const selectedVendorOption = useMemo(() => VENDOR_OPTIONS.find((v) => v.value === vendorId) || getVendorById(vendorId), [vendorId]);
+  // No procurement contact records exist in the project data; keep options empty rather than inventing contacts.
+  const contactOptions = [];
+  const selectedDistributor = QUOTE_DISTRIBUTORS.find((d) => d.email === distributorId);
 
   const salesOrderOptions = useMemo(() => {
     if (!distributorId) return [];
-    const name = selectedDistributor?.name;
-    const filtered = orders.filter((o) => o.details?.distributorId === distributorId || o.distributor === distributorId || o.distributor === name);
-    const list = filtered.length > 0 ? filtered : orders;
-    return list.map((o) => ({ value: o.orderId, label: o.orderId }));
+    return orders
+      .filter((o) => o.details?.distributorId === distributorId || o.distributor === distributorId || o.distributor === selectedDistributor?.name || o.distributorName === selectedDistributor?.name)
+      .map((o) => ({ value: o.orderId, label: o.orderId }));
   }, [distributorId, orders, selectedDistributor?.name]);
 
-  const countryOptions = Object.keys(COUNTRY_STATE_CITY).map((c) => ({ value: c, label: c }));
-  const stateOptions = address.country ? Object.keys(COUNTRY_STATE_CITY[address.country] || {}).map((s) => ({ value: s, label: s })) : [];
-  const cityOptions = address.country && address.state ? ((COUNTRY_STATE_CITY[address.country] || {})[address.state] || []).map((c) => ({ value: c, label: c })) : [];
+  const countryOptions = useMemo(() => QUOTE_COUNTRIES.map((country) => ({ value: country, label: country })), []);
+  const stateOptions = address.country ? getQuoteStatesForCountry(address.country).map((state) => ({ value: state, label: state })) : [];
+  const cityOptions = address.country && address.state ? getQuoteCitiesForState(address.country, address.state).map((city) => ({ value: city, label: city })) : [];
 
   const updateAddress = (patch) => setAddress((p) => ({ ...p, ...patch }));
 
   const onVendorChange = (id) => {
-    setVendorId(id); setProcurementContact(''); setProcurementEmail(''); setProcurementPhone(''); setErrors((p)=>({...p,vendorId:'',procurementContact:''}));
+    setVendorId(id); setProcurementContact(''); setProcurementEmail(''); setProcurementPhone(''); setErrors((p)=>({...p,vendorId:'',procurementContact:''})); setSubmitError('');
   };
   const onContactChange = (val) => {
     setProcurementContact(val);
@@ -89,13 +114,13 @@ export default function CreatePurchaseOrder({ onBack, onSaved }) {
   const onDistributorChange = (id) => {
     setDistributorId(id); setSalesOrderNo(''); setClientName('');
     if (shipTo === 'distributor') updateAddress({ ...detailsForDistributor(id) });
-    setErrors((p)=>({...p,distributorId:'',salesOrderNo:'',clientName:''}));
+    setErrors((p)=>({...p,distributorId:'',salesOrderNo:'',clientName:''})); setSubmitError('');
   };
   const onSalesOrderChange = (id) => {
     setSalesOrderNo(id);
     const o = orders.find((x) => x.orderId === id);
     setClientName(o?.clientName || '');
-    setErrors((p)=>({...p,salesOrderNo:'',clientName:''}));
+    setErrors((p)=>({...p,salesOrderNo:'',clientName:''})); setSubmitError('');
   };
   const onShipToChange = (mode) => {
     setShipTo(mode);
@@ -115,12 +140,13 @@ export default function CreatePurchaseOrder({ onBack, onSaved }) {
     if (!paymentTerms) next.paymentTerms = 'Payment Terms is required.';
     if (!notes.trim()) next.notes = 'Additional Notes is required.';
     if (!address.country) next.country = 'Country is required.';
-    if (!address.state) next.state = 'State is required.';
-    if (!address.city) next.city = 'City is required.';
+    if (!address.state.trim()) next.state = 'State is required.';
+    if (!address.city.trim()) next.city = 'City is required.';
     if (!address.address1.trim()) next.address1 = 'Address Line 1 is required.';
     if (!address.zipcode.trim()) next.zipcode = 'Zipcode is required.';
     if (!processFlow) next.processFlow = 'Process Flow is required.';
     setErrors(next);
+    setSubmitError('');
     const keys = Object.keys(next);
     if (keys.length > 0) {
       const el = document.querySelector('[data-err="' + keys[0] + '"]');
@@ -129,31 +155,48 @@ export default function CreatePurchaseOrder({ onBack, onSaved }) {
     return keys.length === 0;
   };
 
-  const saveAndNext = () => {
-    if (!validate()) return;
-    const rows = loadPurchaseOrders();
-    const vendor = vendors.find((v) => (v.vendorId || v.id || vendorLabel(v)) === vendorId);
-    const dist = DISTRIBUTORS.find((d) => d.id === distributorId);
-    const selectedOrder = orders.find((o) => o.orderId === salesOrderNo);
-    const record = {
-      poNumber,
-      salesOrderNo,
-      vendor: vendorLabel(vendor),
-      clientName,
-      distributor: dist?.name || dist?.label || distributorId,
-      createdBy: 'Admin',
-      createdAt: new Date().toISOString(),
-      status: 'Draft',
-      designRequestId: selectedOrder?.designRequest || '-',
-      details: {
-        createdOn, vendorId, distributorId, procurementContact: contactOptions.find((c)=>c.value===procurementContact)?.label || '', procurementEmail, procurementPhone,
-        blindShipment, deliveryDate, paymentTerms, notes, shipTo, address: { ...address }, processFlow,
-      },
-    };
-    savePurchaseOrders([record, ...rows]);
-    upsertMilestoneForPurchaseOrder(record);
-    showToast({ type: 'success', message: 'Purchase order saved' });
-    setStep(1);
+  const saveAndNext = async () => {
+    if (savingRef.current || !validate()) return;
+    savingRef.current = true;
+    setSaving(true);
+    setSubmitError('');
+    try {
+      await new Promise((resolve) => window.setTimeout(resolve, 180));
+      const rows = loadPurchaseOrders();
+      const vendor = VENDOR_OPTIONS.find((v) => v.value === vendorId);
+      const dist = QUOTE_DISTRIBUTORS.find((d) => d.email === distributorId);
+      const selectedOrder = orders.find((o) => o.orderId === salesOrderNo);
+      const record = {
+        poNumber,
+        salesOrderNo,
+        vendor: vendor?.label || '',
+        clientName,
+        distributor: dist?.name || '',
+        createdBy: 'Admin',
+        createdAt: new Date().toISOString(),
+        status: 'Draft',
+        designRequestId: selectedOrder?.designRequest || selectedOrder?.designRequestId || '',
+        details: {
+          createdOn, vendorId, distributorId, distributorEmail: dist?.email || '',
+          procurementContact: contactOptions.find((c)=>c.value===procurementContact)?.label || '',
+          procurementEmail, procurementPhone, blindShipment, deliveryDate, paymentTerms,
+          notes, shipTo, address: { ...address }, processFlow,
+        },
+      };
+      savePurchaseOrders([record, ...rows]);
+      try {
+        upsertMilestoneForPurchaseOrder(record);
+      } catch (error) {
+        console.error('Purchase order saved, but its production milestone could not be updated.', error);
+      }
+      onSaved(record);
+    } catch (error) {
+      setSubmitError(`Unable to save purchase order: ${error.message || 'Please try again.'}`);
+      showToast({ type: 'error', message: 'Purchase order could not be saved' });
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
 
   return (
@@ -198,33 +241,29 @@ export default function CreatePurchaseOrder({ onBack, onSaved }) {
               </div>
               <div className="cpo-field" data-err="vendorId">
                 <label className="cpo-label">Vendor Name<span className="cpo-req">*</span></label>
-                <Dropdown id="cpo-vendor" label="Vendor Name" options={vendorOptions} value={vendorId} placeholder="Select Vendor" onChange={onVendorChange} className="cpo-dd" />
+                <Dropdown id="cpo-vendor" label="Vendor Name" options={vendorOptions} value={vendorId} placeholder="Select Vendor" onChange={onVendorChange} className="cpo-dd" searchable searchPlaceholder="Search vendors" menuMaxHeight={360} />
                 {errors.vendorId && <p className="cpo-error">{errors.vendorId}</p>}
               </div>
 
               <div className="cpo-field" data-err="distributorId">
                 <label className="cpo-label">Distributor Name<span className="cpo-req">*</span></label>
-                <Dropdown id="cpo-distributor" label="Distributor Name" options={distributorOptions} value={distributorId} placeholder="Select Distributor" onChange={onDistributorChange} className="cpo-dd" />
+                <Dropdown id="cpo-distributor" label="Distributor Name" options={distributorOptions} value={distributorId} placeholder="Select Distributor" onChange={onDistributorChange} className="cpo-dd" searchable searchPlaceholder="Search name or email" menuMaxHeight={360} />
                 {errors.distributorId && <p className="cpo-error">{errors.distributorId}</p>}
               </div>
               <div className="cpo-field" data-err="salesOrderNo">
                 <label className="cpo-label">Sales Order Number<span className="cpo-req">*</span></label>
-                <div className={!distributorId ? 'cpo-disabled-wrap' : ''}>
-                  <Dropdown id="cpo-sales-order" label="Sales Order Number" options={salesOrderOptions} value={salesOrderNo} placeholder="Select Sales Order" onChange={onSalesOrderChange} className="cpo-dd" />
-                </div>
+                <Dropdown id="cpo-sales-order" label="Sales Order Number" options={salesOrderOptions} value={salesOrderNo} placeholder="Select Sales Order" onChange={onSalesOrderChange} className="cpo-dd" disabled={!distributorId} searchable searchPlaceholder="Search sales orders" emptyMessage="No sales orders for this distributor" />
                 {errors.salesOrderNo && <p className="cpo-error">{errors.salesOrderNo}</p>}
               </div>
               <div className="cpo-field" data-err="clientName">
                 <label className="cpo-label">Client Name<span className="cpo-req">*</span></label>
-                <input className={`cpo-input cpo-input--readonly${errors.clientName ? ' cpo-input--err' : ''}`} placeholder="Enter Client Name" value={clientName} readOnly />
+                <input className={`cpo-input cpo-input--readonly${errors.clientName ? ' cpo-input--err' : ''}`} placeholder="Client Name is set by the selected sales order" value={clientName} readOnly disabled={!distributorId} />
                 {errors.clientName && <p className="cpo-error">{errors.clientName}</p>}
               </div>
 
               <div className="cpo-field" data-err="procurementContact">
                 <label className="cpo-label">Procurement Contact<span className="cpo-req">*</span></label>
-                <div className={!vendorId ? 'cpo-disabled-wrap' : ''}>
-                  <Dropdown id="cpo-proc-contact" label="Procurement Contact" options={contactOptions} value={procurementContact} placeholder="Select Procurement Contact" onChange={onContactChange} className="cpo-dd" />
-                </div>
+                <Dropdown id="cpo-proc-contact" label="Procurement Contact" options={contactOptions} value={procurementContact} placeholder="Select Procurement Contact" onChange={onContactChange} className="cpo-dd" disabled={!vendorId} searchable searchPlaceholder="Search contacts" emptyMessage="No saved contact details for this vendor" />
                 {errors.procurementContact && <p className="cpo-error">{errors.procurementContact}</p>}
               </div>
               <div className="cpo-field">
@@ -284,21 +323,25 @@ export default function CreatePurchaseOrder({ onBack, onSaved }) {
             <div className="cpo-grid">
               <div className="cpo-field" data-err="country">
                 <label className="cpo-label">Country<span className="cpo-req">*</span></label>
-                <Dropdown id="cpo-country" label="Country" options={countryOptions} value={address.country} placeholder="Select Country" onChange={(v)=>{updateAddress({ country:v, state:'', city:'' }); setErrors((p)=>({...p,country:''}));}} className="cpo-dd" />
+                <Dropdown id="cpo-country" label="Country" options={countryOptions} value={address.country} placeholder="Select Country" onChange={(v)=>{updateAddress({ country:v, state:'', city:'' }); setErrors((p)=>({...p,country:'',state:'',city:''}));}} className="cpo-dd" searchable searchPlaceholder="Search countries" menuMaxHeight={360} />
                 {errors.country && <p className="cpo-error">{errors.country}</p>}
               </div>
               <div className="cpo-field" data-err="state">
                 <label className="cpo-label">State<span className="cpo-req">*</span></label>
-                <div className={!address.country ? 'cpo-disabled-wrap' : ''}>
-                  <Dropdown id="cpo-state" label="State" options={stateOptions} value={address.state} placeholder="Select State" onChange={(v)=>{updateAddress({ state:v, city:'' }); setErrors((p)=>({...p,state:''}));}} className="cpo-dd" />
-                </div>
+                {stateOptions.length > 0 ? (
+                  <Dropdown id="cpo-state" label="State" options={stateOptions} value={address.state} placeholder="Select State" onChange={(v)=>{updateAddress({ state:v, city:'' }); setErrors((p)=>({...p,state:'',city:''}));}} className="cpo-dd" disabled={!address.country} searchable searchPlaceholder="Search states" />
+                ) : (
+                  <input id="cpo-state" className={`cpo-input${errors.state ? ' cpo-input--err' : ''}`} placeholder={address.country ? 'Enter State' : 'Select a country first'} value={address.state} disabled={!address.country} onChange={(e)=>{updateAddress({ state:e.target.value, city:'' }); setErrors((p)=>({...p,state:'',city:''}));}} />
+                )}
                 {errors.state && <p className="cpo-error">{errors.state}</p>}
               </div>
               <div className="cpo-field" data-err="city">
                 <label className="cpo-label">City<span className="cpo-req">*</span></label>
-                <div className={!address.state ? 'cpo-disabled-wrap' : ''}>
-                  <Dropdown id="cpo-city" label="City" options={cityOptions} value={address.city} placeholder="Select City" onChange={(v)=>{updateAddress({ city:v }); setErrors((p)=>({...p,city:''}));}} className="cpo-dd" />
-                </div>
+                {cityOptions.length > 0 ? (
+                  <Dropdown id="cpo-city" label="City" options={cityOptions} value={address.city} placeholder="Select City" onChange={(v)=>{updateAddress({ city:v }); setErrors((p)=>({...p,city:''}));}} className="cpo-dd" disabled={!address.state} searchable searchPlaceholder="Search cities" />
+                ) : (
+                  <input id="cpo-city" className={`cpo-input${errors.city ? ' cpo-input--err' : ''}`} placeholder={address.state ? 'Enter City' : 'Select a state first'} value={address.city} disabled={!address.state} onChange={(e)=>{updateAddress({ city:e.target.value }); setErrors((p)=>({...p,city:''}));}} />
+                )}
                 {errors.city && <p className="cpo-error">{errors.city}</p>}
               </div>
               <div className="cpo-field" data-err="address1">
@@ -327,7 +370,11 @@ export default function CreatePurchaseOrder({ onBack, onSaved }) {
             </div>
 
             <div className="cpo-form-footer">
-              <button type="button" className="cpo-save-btn" onClick={saveAndNext}>Save &amp; Next</button>
+              {submitError && <p className="cpo-submit-error" role="alert">{submitError}</p>}
+              <button type="button" className="cpo-save-btn" onClick={saveAndNext} disabled={saving} aria-busy={saving}>
+                {saving && <span className="cpo-save-spinner" aria-hidden="true" />}
+                {saving ? 'Saving...' : 'Save & Next'}
+              </button>
             </div>
           </>
         )}

@@ -28,8 +28,8 @@
 
 .topbar__brand-name {
   color: #F97316;
-  font-size: 40px;
-  font-weight: 800;
+  font-size: 32px;
+  font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1;
 }
@@ -127,13 +127,13 @@
 }
 
 .topbar__profile-name {
-  font-size: 0.86rem;
-  font-weight: 600;
+  font-size: var(--font-profile);
+  font-weight: 500;
   color: var(--color-text);
 }
 
 .topbar__profile-role {
-  font-size: 0.74rem;
+  font-size: var(--font-profile-role);
   color: var(--color-text-muted);
 }
 
@@ -177,10 +177,10 @@
   .topbar__profile-text { display: none; }
 }
 
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   .topbar { min-height: 64px; gap: 8px; }
-  .topbar__brand-name { font-size: 28px; }
-  .topbar__brand-logo { width: 36px; height: 36px; }
+  .topbar__brand-name { font-size: 22px; }
+  .topbar__brand-logo { width: 32px; height: 32px; }
   .topbar__right { gap: 8px; }
   .topbar__region { display: none; }
   .topbar__profile { padding: 4px; border-radius: 999px; }

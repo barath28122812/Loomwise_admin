@@ -1,0 +1,75 @@
+﻿.rform-page { display:grid; gap:24px; }
+.rform-header-card { background:#fff; border:1px solid #E5E7EB; border-radius:16px; padding:24px 28px; }
+.rform-breadcrumb { display:flex; align-items:center; gap:10px; font-size:32px; line-height:1.2; flex-wrap:wrap; }
+.rform-breadcrumb__link { border:none; background:transparent; padding:0; margin:0; font:inherit; font-weight:700; color:#111827; cursor:pointer; }
+.rform-breadcrumb__link:hover { color:#374151; }
+.rform-breadcrumb__sep { color:#9CA3AF; display:inline-flex; align-items:center; }
+.rform-breadcrumb__current { color:#6B7280; font-weight:500; }
+
+.rform-card { background:#fff; border:1px solid #E5E7EB; border-radius:16px; padding:28px; }
+.rform-section-title { margin:0 0 24px 0; font-size:24px; font-weight:700; color:#111827; }
+.rform-field { min-width:0; }
+.rform-field--half { max-width:520px; }
+.rform-label { display:block; margin-bottom:10px; font-size:16px; font-weight:500; color:#1F2937; line-height:1.4; }
+.rform-req { color:#EF4444; margin-left:2px; }
+.rform-input {
+  width:100%; min-height:56px; box-sizing:border-box; padding:12px 18px; font-size:16px;
+  font-family:var(--font-sans); color:#111827; background:#fff; border:1px solid #D1D5DB; border-radius:10px; outline:none;
+}
+.rform-input::placeholder { color:#9CA3AF; }
+.rform-input:focus { border:2px solid #F97316; padding:11px 17px; box-shadow:0 0 0 3px rgba(249,115,22,0.10); }
+.rform-input--err { border-color:#EF4444; }
+.rform-input--err:focus { border-color:#EF4444; box-shadow:0 0 0 3px rgba(239,68,68,0.08); }
+.rform-error { margin:8px 0 0 0; font-size:13px; color:#EF4444; line-height:1.4; }
+.rform-error--section { margin:0 0 16px 0; }
+
+.rform-footer { margin-top:24px; padding-top:24px; border-top:1px solid #E5E7EB; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+.rform-primary-btn {
+  min-width:140px; height:52px; padding:0 30px; border-radius:999px; border:1px solid #F97316; background:#F97316;
+  color:#fff; font-size:16px; font-weight:600; font-family:var(--font-sans); cursor:pointer;
+}
+.rform-primary-btn:hover:not(:disabled) { background:#EA580C; border-color:#EA580C; }
+.rform-primary-btn:disabled { opacity:0.7; cursor:not-allowed; }
+.rform-cancel-btn {
+  min-width:120px; height:52px; padding:0 28px; border-radius:999px; border:1px solid #D1D5DB; background:#fff;
+  color:#374151; font-size:16px; font-weight:600; font-family:var(--font-sans); cursor:pointer;
+}
+.rform-cancel-btn:hover:not(:disabled) { background:#F9FAFB; border-color:#9CA3AF; }
+.rform-cancel-btn:disabled { opacity:0.7; cursor:not-allowed; }
+
+/* Status radios (edit page) */
+.rform-top-grid { display:grid; grid-template-columns:minmax(0, 520px) minmax(0, 280px); gap:24px 48px; align-items:start; }
+.rform-radios { display:flex; align-items:center; gap:28px; min-height:56px; }
+.rform-radio { display:inline-flex; align-items:center; gap:10px; font-size:15px; color:#374151; cursor:pointer; }
+.rform-radio input { position:absolute; opacity:0; pointer-events:none; }
+.rform-radio__dot {
+  width:20px; height:20px; border-radius:50%; border:2px solid #D1D5DB; background:#fff; display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; flex:0 0 auto;
+}
+.rform-radio__dot::after { content:''; width:8px; height:8px; border-radius:50%; background:#F97316; transform:scale(0); transition:transform 0.12s ease; }
+.rform-radio input:checked + .rform-radio__dot { border-color:#F97316; }
+.rform-radio input:checked + .rform-radio__dot::after { transform:scale(1); }
+.rform-radio input:focus-visible + .rform-radio__dot { outline:2px solid #F97316; outline-offset:2px; }
+
+/* View page */
+.rform-view-value {
+  min-height:56px; display:flex; align-items:center; padding:12px 18px; font-size:16px; color:#111827;
+  background:#F9FAFB; border:1px solid #E5E7EB; border-radius:10px; box-sizing:border-box;
+}
+.rform-view-value--plain { background:transparent; border:none; padding-left:0; min-height:auto; }
+.rform-status-pill { display:inline-flex; align-items:center; justify-content:center; min-height:32px; padding:5px 14px; border-radius:999px; font-size:13px; font-weight:600; }
+.rform-status-pill--active { background:#DCFCE7; color:#15803D; }
+.rform-status-pill--inactive { background:#F3F4F6; color:#6B7280; }
+
+.rform-muted { color:#6B7280; font-size:14px; }
+.rform-notfound { display:grid; gap:12px; padding:8px 0; }
+
+@media (max-width: 900px) {
+  .rform-top-grid { grid-template-columns:1fr; gap:20px; }
+}
+@media (max-width: 768px) {
+  .rform-card { padding:20px; }
+  .rform-breadcrumb { font-size:24px; }
+  .rform-field--half { max-width:none; }
+  .rform-footer { gap:12px; }
+  .rform-primary-btn, .rform-cancel-btn { min-width:0; flex:1; }
+}

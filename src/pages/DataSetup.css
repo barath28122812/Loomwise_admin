@@ -2,7 +2,7 @@
 .ds-header-card { background:#fff; border:1px solid #E5E7EB; border-radius:16px; padding:24px 28px; }
 .ds-title { margin:0; font-size:40px; line-height:1.2; font-weight:700; color:#111827; }
 
-.ds-layout { display:grid; grid-template-columns:430px minmax(0,1fr); gap:24px; align-items:start; }
+.ds-layout { display:grid; grid-template-columns:300px minmax(0,1fr); gap:24px; align-items:start; }
 .ds-menu { background:#fff; border:1px solid #E5E7EB; border-radius:16px; padding:18px 0; max-height:calc(100vh - 220px); overflow:auto; scrollbar-width:thin; scrollbar-color:#D1D5DB #F3F4F6; }
 .ds-menu::-webkit-scrollbar { width:8px; }
 .ds-menu::-webkit-scrollbar-track { background:#F3F4F6; border-radius:999px; }
@@ -10,7 +10,7 @@
 
 .ds-menu__group { margin:0; }
 .ds-menu__group--active { background:#FFF7ED; box-shadow:inset 4px 0 0 #F97316; }
-.ds-menu__group-btn { width:100%; min-height:68px; padding:14px 24px 14px 28px; border:none; background:transparent; display:flex; align-items:center; justify-content:space-between; gap:16px; cursor:pointer; text-align:left; font-family:var(--font-sans); }
+.ds-menu__group-btn { width:100%; min-height:56px; padding:10px 24px 10px 28px; border:none; background:transparent; display:flex; align-items:center; justify-content:space-between; gap:16px; cursor:pointer; text-align:left; font-family:var(--font-sans); }
 .ds-menu__group-btn:hover { background:#FAFAFA; }
 .ds-menu__group--active .ds-menu__group-btn:hover { background:#FFF7ED; }
 .ds-menu__group-label { font-size:22px; line-height:1.3; color:#4B5563; font-weight:500; }
@@ -58,9 +58,20 @@
 .ds-coming-soon__text { margin:12px 0 0 0; font-size:16px; color:#6B7280; }
 
 /* Add modal */
-.ds-add-modal { border-radius:16px; overflow:visible; }
-.ds-add-modal__title { font-size:28px; font-weight:700; }
-.ds-add-modal__footer { justify-content:flex-start; gap:16px; }
+.cf-modal.ds-add-modal { border-radius:12px; }
+.ds-add-modal .cf-modal__header { padding:22px 24px 12px; align-items:center; }
+.ds-add-modal .cf-modal__title { font-size:18px !important; }
+.ds-add-modal .cf-modal__body { padding:4px 24px 8px; max-height:none; }
+.ds-add-modal .cf-modal__footer { justify-content:flex-start; flex-wrap:nowrap; padding:12px 24px 24px; border-top:none; box-shadow:none; }
+.ds-add-modal .cf-btn { flex:0 0 auto !important; min-width:88px; height:44px; padding:0 24px; }
+.ds-add-modal .ds-input[readonly] { background:#F9FAFB; color:#6B7280; }
+.ds-modal-menu { grid-template-rows:minmax(0,1fr); padding:4px 0; }
+.ds-modal-menu .lw-dropdown-menu__scroll { display:none; }
+.ds-radio input:focus-visible + .ds-radio__dot { outline:2px solid #F97316; outline-offset:2px; }
+.ds-radio input:disabled ~ * { opacity:0.7; cursor:default; }
+.ds-filebox__pick { flex:1; min-width:0; min-height:36px; display:flex; align-items:center; gap:10px; padding:0; border:none; background:transparent; color:#6B7280; text-align:left; cursor:pointer; }
+.ds-filebox__pick svg { flex:0 0 auto; }
+.ds-file-link { padding:0; border:none; background:transparent; text-align:left; cursor:pointer; }
 .ds-radio-row { display:flex; align-items:center; gap:28px; margin-bottom:22px; }
 .ds-radio { display:inline-flex; align-items:center; gap:10px; cursor:pointer; font-size:16px; color:#374151; }
 .ds-radio input { position:absolute; opacity:0; pointer-events:none; }
@@ -78,7 +89,7 @@
 .ds-error { margin:8px 0 0 0; font-size:13px; color:#EF4444; line-height:1.4; }
 .ds-helper { margin:8px 0 0 0; font-size:13px; color:#6B7280; line-height:1.4; }
 
-.ds-filebox { position:relative; display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:52px; padding:8px 12px 8px 16px; border:1px solid #D1D5DB; border-radius:10px; background:#fff; box-sizing:border-box; }
+.ds-filebox { position:relative; display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:40px; padding:1px 8px 1px 16px; border:1px solid #D1D5DB; border-radius:10px; background:#fff; box-sizing:border-box; }
 .ds-filebox--err { border-color:#EF4444; }
 .ds-filebox__name { font-size:15px; color:#6B7280; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .ds-filebox__actions { display:flex; align-items:center; gap:8px; flex-shrink:0; }
@@ -105,7 +116,7 @@
 
 @media (max-width: 1100px) {
   .ds-layout { grid-template-columns:1fr; }
-  .ds-menu { max-height:none; }
+  .ds-menu { max-height:320px; }
 }
 @media (max-width: 768px) {
   .ds-title { font-size:32px; }

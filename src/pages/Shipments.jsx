@@ -35,10 +35,10 @@ function StatusPill({ value }) {
     'In Transit': 'sh-status--purple',
     'Out for Delivery': 'sh-status--teal',
   }[v] || 'sh-status--grey';
-  return <span className={`sh-status ${cls}`}>{v || '-'}</span>;
+  return <span className={`sh-status ${cls}`}>{v || '—'}</span>;
 }
 function Ellipsis({ value }) {
-  const text = value == null || value === '' ? '-' : String(value);
+  const text = value == null || String(value).trim() === '' ? '—' : String(value);
   return <span className="sh-ellipsis" title={text}>{text}</span>;
 }
 function parseDateOnly(iso) {
@@ -52,7 +52,14 @@ function parseDateOnly(iso) {
   return `${y}-${mo}-${da}`;
 }
 
-export default function Shipments({ onCreate }) {
+const EyeIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+
+export default function Shipments({ onCreate, onView }) {
   const { toast, showToast, hideToast } = useToast(2800);
   const [rows, setRows] = useState(() => loadShipments());
   const [typeFilter, setTypeFilter] = useState(() => typeFromUrl());
@@ -123,10 +130,10 @@ export default function Shipments({ onCreate }) {
     { key: 'vendor', label: 'Vendor', width: 180, render: (row) => <Ellipsis value={row.vendor} /> },
     { key: 'poNo', label: 'PO No', width: 130, render: (row) => <Ellipsis value={row.poNo} /> },
     { key: 'drCode', label: 'DR Code', width: 130, render: (row) => <Ellipsis value={row.drCode} /> },
-    { key: 'type', label: 'Type', width: 120, render: (row) => <span className="sh-upper">{String(row.type || '-').toUpperCase()}</span> },
-    { key: 'fulfillment', label: 'Fulfillment', width: 130, sortable: false, render: (row) => <span className="sh-upper">{String(row.fulfillment || '-').toUpperCase()}</span> },
+    { key: 'type', label: 'Type', width: 120, render: (row) => <span className="sh-upper">{row.type ? String(row.type).toUpperCase() : '—'}</span> },
+    { key: 'fulfillment', label: 'Fulfillment', width: 130, sortable: false, render: (row) => <span className="sh-upper">{row.fulfillment ? String(row.fulfillment).toUpperCase() : '—'}</span> },
     { key: 'client', label: 'Client', width: 180, sortable: false, render: (row) => <Ellipsis value={row.client} /> },
-    { key: 'shippedOn', label: 'Shipped On', width: 140, sortable: false, render: (row) => formatDateMDY(row.shippedOn), getSortValue: (row) => parseDateOnly(row.shippedOn) || '' },
+    { key: 'shippedOn', label: 'Shipped On', width: 140, sortable: false, render: (row) => row.shippedOn ? formatDateMDY(row.shippedOn) : '—', getSortValue: (row) => parseDateOnly(row.shippedOn) || '' },
     { key: 'status', label: 'Status', width: 170, sortable: false, render: (row) => <StatusPill value={row.status} /> },
   ], []);
   return (
@@ -144,7 +151,12 @@ export default function Shipments({ onCreate }) {
               <div className="sh-type-menu" role="listbox" aria-label="Shipment type">
                 {TYPE_OPTIONS.map((opt) => (
                   <button key={opt} type="button" role="option" aria-selected={typeFilter === opt} className={`sh-type-option ${typeFilter === opt ? 'sh-type-option--selected' : ''}`} onClick={() => chooseType(opt)}>
-                    {opt}
+                    <span className="sh-type-option__label">{opt}</span>
+                    {typeFilter === opt && (
+                      <svg className="sh-type-option__tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    )}
                   </button>
                 ))}
               </div>
@@ -185,8 +197,9 @@ export default function Shipments({ onCreate }) {
         defaultPageSize={10}
         defaultSortKey="shipmentId"
         defaultSortDir="desc"
+        portalRowActions={true}
         getRowActions={(row) => [
-          { label: 'View', onClick: () => showToast({ type: 'warning', message: 'View is coming soon' }) },
+          { label: 'View', icon: <EyeIcon />, onClick: () => onView && onView(row) },
           { label: 'Edit', onClick: () => showToast({ type: 'warning', message: 'Edit is coming soon' }) },
           { label: 'Delete', danger: true, onClick: onDelete },
         ]}

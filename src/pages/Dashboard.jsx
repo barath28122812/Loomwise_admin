@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
-import { fetchDashboardMock } from '../data/dashboardMock';
+import { apiFetch } from '../api';
 import './Dashboard.css';
 
 const ROLE_OPTIONS = ['Admin', 'CS Executive', 'Finance', 'Sales'];
@@ -195,7 +195,11 @@ export default function Dashboard({ region = 'UK' }) {
   useEffect(() => {
     let active = true;
     const key = `${role}|${region}|${dateRange.start}|${dateRange.end}|${refreshKey}`;
-    fetchDashboardMock({ role, region, dateRange, refreshKey })
+    apiFetch(`/api/dashboard?from=${encodeURIComponent(dateRange.start)}&to=${encodeURIComponent(dateRange.end)}`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message || 'Unable to load dashboard data.');
+        return response.json();
+      })
       .then((response) => {
         if (active) setLoadResult({ key, data: response });
       })
@@ -305,6 +309,7 @@ export default function Dashboard({ region = 'UK' }) {
       </header>
 
       {error && <p className="dashboard-error" role="alert">{error}</p>}
+      {data?.sampleData && <p className="dashboard-sample-notice" role="status">Showing sample dashboard data. Configure DATABASE_URL to load live data.</p>}
 
       <section className="dashboard-kpis" aria-label="Dashboard KPIs" aria-busy={loading}>
         {loading || !kpis ? (

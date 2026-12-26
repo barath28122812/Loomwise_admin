@@ -66,9 +66,14 @@
 .cpp-textarea::placeholder { color:#9CA3AF; }
 .cpp-textarea:focus { border:2px solid #F97316; padding:15px 19px; box-shadow:0 0 0 3px rgba(249,115,22,0.10); }
 
-.cpp-form-footer { margin-top:28px; padding-top:24px; border-top:1px solid #E5E7EB; display:flex; justify-content:flex-end; }
-.cpp-create-btn { min-width:160px; height:56px; padding:0 34px; border-radius:999px; border:1px solid #F97316; background:#F97316; color:#fff; font-size:18px; font-weight:600; font-family:var(--font-sans); cursor:pointer; }
+.cpp-form-footer { margin-top:28px; padding-top:24px; border-top:1px solid #E5E7EB; display:flex; justify-content:flex-end; align-items:center; gap:16px; flex-wrap:wrap; }
+.cpp-submit-error { margin:0; margin-right:auto; }
+.cpp-create-btn { min-width:160px; height:56px; padding:0 34px; border-radius:999px; border:1px solid #F97316; background:#F97316; color:#fff; font-size:18px; font-weight:600; font-family:var(--font-sans); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:10px; }
 .cpp-create-btn:hover { background:#EA580C; border-color:#EA580C; }
+.cpp-create-btn:disabled { opacity:0.72; cursor:not-allowed; }
+.cpp-spinner { width:18px; height:18px; border:2px solid rgba(255,255,255,0.45); border-top-color:#fff; border-radius:50%; animation:cpp-spin .8s linear infinite; flex:0 0 auto; }
+@keyframes cpp-spin { to { transform: rotate(360deg); } }
+.cpp-dd--err .lw-dropdown__trigger { border-color:#EF4444; }
 
 @media (max-width: 1200px) { .cpp-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width: 768px) {

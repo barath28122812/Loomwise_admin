@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import './Login.css';
 
-export default function Login({ redirectTo = '/dashboard', onSuccess }) {
-  const { login } = useAuth();
+export default function Login({ redirectTo = '/admin', onSuccess }) {
+  const { login, configured } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [remember, setRemember] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -19,23 +18,31 @@ export default function Login({ redirectTo = '/dashboard', onSuccess }) {
     };
   }, []);
 
-  const canSubmit = email.trim().length > 0 && password.length > 0 && !submitting;
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setForgotMessage('');
-    if (!email.trim() || !password) return;
+    if (submitting) return;
+    // Read the fields themselves: a password manager can fill them without telling React.
+    const form = new FormData(e.currentTarget);
+    const emailValue = String(form.get('email') || '').trim();
+    const passwordValue = String(form.get('password') || '');
+    if (!emailValue || !passwordValue) {
+      setError(!emailValue && !passwordValue ? 'Enter your email and password.' : !emailValue ? 'Enter your email.' : 'Enter your password.');
+      return;
+    }
     setSubmitting(true);
     setError('');
     try {
-      await login({ email: email.trim(), password, remember });
-      onSuccess?.(redirectTo || '/dashboard');
+      await login({ email: emailValue, password: passwordValue });
+      onSuccess?.(redirectTo);
     } catch (err) {
       setError(err?.message || 'Invalid email or password');
     } finally {
       setSubmitting(false);
     }
   };
+
+  const message = error || (configured ? '' : 'Admin account is not set up. Run npm run set-admin');
 
   return (
     <div className="login-page">
@@ -64,23 +71,27 @@ export default function Login({ redirectTo = '/dashboard', onSuccess }) {
 
           <form className="login-form" onSubmit={handleSubmit} noValidate>
             <div className="login-field">
-              <label className="login-label" htmlFor="login-email">Email</label>
+              <label className="login-label" htmlFor="login-email">Email <span className="login-required">*</span></label>
               <input
                 id="login-email"
+                name="email"
+                required
                 className="login-input"
                 type="email"
                 placeholder="Enter email"
-                autoComplete="email"
+                autoComplete="username"
                 value={email}
                 onChange={(e) => { setEmail(e.target.value); if (error) setError(''); }}
               />
             </div>
 
             <div className="login-field">
-              <label className="login-label" htmlFor="login-password">Password</label>
+              <label className="login-label" htmlFor="login-password">Password <span className="login-required">*</span></label>
               <div className="login-password-wrap">
                 <input
                   id="login-password"
+                  name="password"
+                  required
                   className="login-input login-input--password"
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Enter password"
@@ -113,15 +124,6 @@ export default function Login({ redirectTo = '/dashboard', onSuccess }) {
             </div>
 
             <div className="login-row">
-              <label className="login-remember">
-                <input
-                  type="checkbox"
-                  className="login-checkbox"
-                  checked={remember}
-                  onChange={(e) => setRemember(e.target.checked)}
-                />
-                <span>Remember me</span>
-              </label>
               <button
                 type="button"
                 className="login-forgot"
@@ -135,14 +137,14 @@ export default function Login({ redirectTo = '/dashboard', onSuccess }) {
 
             <button
               type="submit"
-              className={`login-submit${canSubmit ? ' login-submit--active' : ''}`}
-              disabled={!canSubmit}
+              className="login-submit login-submit--active"
+              disabled={submitting}
             >
               {submitting ? <span className="login-spinner" aria-hidden="true" /> : null}
               <span>{submitting ? 'Logging in...' : 'Login'}</span>
             </button>
 
-            {error && <p className="login-error" role="alert">{error}</p>}
+            {message && <p className="login-error" role="alert">{message}</p>}
           </form>
         </div>
       </div>

@@ -1,4 +1,5 @@
 ﻿export const PURCHASE_ORDERS_STORAGE_KEY = 'loomwise-purchase-orders';
+const PURCHASE_ORDER_NUMBER_STORAGE_KEY = 'loomwise-purchase-order-number';
 const REMOVED_SEED_IDS = new Set([]);
 
 export function loadPurchaseOrders() {
@@ -18,13 +19,16 @@ export function savePurchaseOrders(rows) {
 }
 
 export function getNextPurchaseOrderNumber(rows) {
-  let max = 382;
+  let max = 383;
   for (const row of rows || []) {
     const m = String(row.poNumber || '').match(/^PO\/NO\/(\d+)$/i);
     if (m) max = Math.max(max, Number(m[1]));
   }
-  if (max < 382) max = 382;
-  return `PO/NO/${String(max + 1)}`;
+  const savedNext = Number(localStorage.getItem(PURCHASE_ORDER_NUMBER_STORAGE_KEY));
+  if (Number.isSafeInteger(savedNext)) max = Math.max(max, savedNext - 1);
+  const next = max + 1;
+  localStorage.setItem(PURCHASE_ORDER_NUMBER_STORAGE_KEY, String(next));
+  return `PO/NO/${String(next)}`;
 }
 
 export function formatPoCreatedAt(value) {

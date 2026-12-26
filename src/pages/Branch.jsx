@@ -3,29 +3,11 @@ import RecordsTable from '../components/RecordsTable';
 import Dropdown from '../components/Dropdown';
 import DatePicker from '../components/DatePicker';
 import Toast, { useToast } from '../components/Toast';
-import { loadBranches, saveBranches } from '../data/branches';
+import { formatBranchUpdatedBy, loadBranches, saveBranches } from '../data/branches';
 import '../components/FilterModal.css';
 import './Branch.css';
 
 const STATUS_OPTIONS = ['Active', 'Inactive'];
-
-function formatUpdatedBy(name, iso) {
-  const safeName = name || '-';
-  if (!iso) return safeName;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return safeName;
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const yyyy = d.getFullYear();
-  let hours = d.getHours();
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-  hours = hours % 12;
-  if (hours === 0) hours = 12;
-  const hh = String(hours).padStart(2, '0');
-  const min = String(d.getMinutes()).padStart(2, '0');
-  const sec = String(d.getSeconds()).padStart(2, '0');
-  return `${safeName} • ${mm}/${dd}/${yyyy} ${hh}:${min}:${sec} ${ampm}`;
-}
 
 function toDateOnly(iso) {
   if (!iso) return '';
@@ -36,14 +18,19 @@ function toDateOnly(iso) {
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
 }
-
 function StatusPill({ value }) {
   const v = String(value || '');
   const cls = v === 'Active' ? 'branch-status--active' : 'branch-status--inactive';
   return <span className={`branch-status ${cls}`}>{v || '-'}</span>;
 }
+function Icon({ name }) {
+  const common = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '1.8', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
+  if (name === 'view') return <svg {...common}><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" /><circle cx="12" cy="12" r="3" /></svg>;
+  if (name === 'edit') return <svg {...common}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" /></svg>;
+  return null;
+}
 
-export default function Branch({ onCreate }) {
+export default function Branch({ onCreate, onView, onEdit }) {
   const { toast, showToast, hideToast } = useToast(2800);
   const [rows, setRows] = useState(() => loadBranches());
   const [showFilter, setShowFilter] = useState(false);
@@ -56,57 +43,32 @@ export default function Branch({ onCreate }) {
 
   useEffect(() => {
     try {
-      if (sessionStorage.getItem('loomwise-branch-toast') === 'created') {
+      const flag = sessionStorage.getItem('loomwise-branch-toast');
+      if (flag) {
         sessionStorage.removeItem('loomwise-branch-toast');
-        showToast({ type: 'success', message: 'Branch created successfully' });
+        const msg = flag === 'created' ? 'Branch created successfully' : flag === 'updated' ? 'Branch updated successfully' : '';
+        if (msg) showToast({ type: 'success', message: msg });
       }
-    } catch { /* ignore */ }
+    } catch {}
   }, [showToast]);
 
   const refresh = () => { setRows(loadBranches()); showToast({ type: 'success', message: 'Branches refreshed' }); };
-
-  const filtered = useMemo(() => {
-    return rows.filter((r) => {
-      if (applied.status && r.status !== applied.status) return false;
-      const date = toDateOnly(r.updatedAt);
-      if (applied.from && (!date || date < applied.from)) return false;
-      if (applied.to && (!date || date > applied.to)) return false;
-      return true;
-    });
-  }, [rows, applied]);
-
+  const filtered = useMemo(() => rows.filter((r) => {
+    if (applied.status && r.status !== applied.status) return false;
+    const date = toDateOnly(r.updatedAt);
+    if (applied.from && (!date || date < applied.from)) return false;
+    if (applied.to && (!date || date > applied.to)) return false;
+    return true;
+  }), [rows, applied]);
   const filterActive = Boolean(applied.from || applied.to || applied.status);
-
-  const openFilter = () => {
-    setDraftFrom(applied.from);
-    setDraftTo(applied.to);
-    setDraftStatus(applied.status);
-    setShowFilter(true);
-  };
-
-  const applyFilter = () => {
-    let from = draftFrom;
-    let to = draftTo;
-    if (from && to && to < from) to = from;
-    setApplied({ from, to, status: draftStatus });
-    setShowFilter(false);
-  };
-
-  const resetFilter = () => {
-    setDraftFrom(''); setDraftTo(''); setDraftStatus('');
-    setApplied({ from: '', to: '', status: '' });
-    setShowFilter(false);
-  };
-
-  const toggleStatus = (row) => {
-    setRows((prev) => prev.map((r) => r.branchCode === row.branchCode ? { ...r, status: r.status === 'Active' ? 'Inactive' : 'Active' } : r));
-    showToast({ type: 'success', message: `Branch ${row.status === 'Active' ? 'deactivated' : 'activated'}` });
-  };
+  const openFilter = () => { setDraftFrom(applied.from); setDraftTo(applied.to); setDraftStatus(applied.status); setShowFilter(true); };
+  const applyFilter = () => { let from = draftFrom; let to = draftTo; if (from && to && to < from) to = from; setApplied({ from, to, status: draftStatus }); setShowFilter(false); };
+  const resetFilter = () => { setDraftFrom(''); setDraftTo(''); setDraftStatus(''); setApplied({ from: '', to: '', status: '' }); setShowFilter(false); };
 
   const columns = useMemo(() => [
     { key: 'branchName', label: 'Branch Name', width: 260, render: (row) => <span className="rt-cell-text" title={row.branchName || '-'}>{row.branchName || '-'}</span> },
     { key: 'branchCode', label: 'Branch Code', width: 160, render: (row) => <span className="rt-cell-text" title={row.branchCode || '-'}>{row.branchCode || '-'}</span> },
-    { key: 'updatedBy', label: 'Updated By', width: 340, render: (row) => <span className="branch-updated" title={formatUpdatedBy(row.updatedBy, row.updatedAt)}>{formatUpdatedBy(row.updatedBy, row.updatedAt)}</span>, getSortValue: (row) => row.updatedAt || '' },
+    { key: 'updatedBy', label: 'Updated By', width: 340, render: (row) => <span className="branch-updated" title={formatBranchUpdatedBy(row.updatedBy, row.updatedAt)}>{formatBranchUpdatedBy(row.updatedBy, row.updatedAt)}</span>, getSortValue: (row) => row.updatedAt || '' },
     { key: 'status', label: 'Status', width: 140, render: (row) => <StatusPill value={row.status} /> },
   ], []);
 
@@ -136,25 +98,18 @@ export default function Branch({ onCreate }) {
         searchPlaceholder="Search"
         searchAriaLabel="Search branches"
         emptyMessage="No branches found"
-        emptyContent={(
-          <div className="branch-empty">
-            <span className="branch-empty__icon" aria-hidden="true">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>
-            </span>
-            <span className="branch-empty__text">No branches found</span>
-          </div>
-        )}
+        emptyContent={(<div className="branch-empty"><span className="branch-empty__icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg></span><span className="branch-empty__text">No branches found</span></div>)}
         showFilter={true}
         onFilterClick={openFilter}
         filterActive={filterActive}
         pageSizeOptions={[10, 20, 50]}
         defaultPageSize={10}
-        defaultSortKey="branchName"
-        defaultSortDir="asc"
+        defaultSortKey="updatedBy"
+        defaultSortDir="desc"
+        portalRowActions={true}
         getRowActions={(row) => [
-          { label: 'View', onClick: () => showToast({ type: 'warning', message: 'View is coming soon' }) },
-          { label: 'Edit', onClick: () => showToast({ type: 'warning', message: 'Edit is coming soon' }) },
-          { label: row.status === 'Active' ? 'Deactivate' : 'Activate', onClick: toggleStatus },
+          { label: 'View', icon: <Icon name="view" />, onClick: () => onView && onView(row) },
+          { label: 'Edit', icon: <Icon name="edit" />, onClick: () => onEdit && onEdit(row) },
         ]}
         minWidth={980}
       />

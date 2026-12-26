@@ -23,6 +23,7 @@ const STATUS_OPTIONS = [
   'Partially Invoiced',
   'Invoiced',
 ];
+const DASH = '\u2014';
 
 function parseDateOnly(value) {
   if (!value) return '';
@@ -36,11 +37,17 @@ function parseDateOnly(value) {
 
 function StatusPill({ value }) {
   const v = String(value || '');
-  return <span className={`po-status po-status--${v.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>{v || '-'}</span>;
+  return <span className={`po-status po-status--${v.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>{v || DASH}</span>;
+}
+
+function TextCell({ value }) {
+  const text = value == null || String(value).trim() === '' ? DASH : value;
+  return <span className="po-ellipsis" title={String(text)}>{text}</span>;
 }
 
 function CreatedByCell({ row }) {
-  const text = `${row.createdBy || '-'} • ${formatPoCreatedAt(row.createdAt)}`;
+  const createdAt = formatPoCreatedAt(row.createdAt);
+  const text = `${row.createdBy || DASH} • ${createdAt === '-' ? DASH : createdAt}`;
   return <span className="po-ellipsis" title={text}>{text}</span>;
 }
 
@@ -140,6 +147,16 @@ export default function PurchaseOrders({ onCreate }) {
 
   useEffect(() => { savePurchaseOrders(rows); }, [rows]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const createdPo = params.get('created');
+    if (!createdPo || !rows.some((row) => row.poNumber === createdPo)) return;
+    showToast({ type: 'success', message: `Purchase order ${createdPo} created successfully` });
+    params.delete('created');
+    const query = params.toString();
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+  }, [rows, showToast]);
+
   const refresh = () => {
     setRows(loadPurchaseOrders());
     showToast({ type: 'success', message: 'Purchase orders refreshed' });
@@ -174,11 +191,11 @@ export default function PurchaseOrders({ onCreate }) {
   };
 
   const columns = useMemo(() => [
-    { key: 'poNumber', label: 'PO Number', width: 150 },
-    { key: 'salesOrderNo', label: 'Sales Order No', width: 160 },
-    { key: 'vendor', label: 'Vendor', width: 180, render: (row) => <span className="po-ellipsis" title={row.vendor || '-'}>{row.vendor || '-'}</span> },
-    { key: 'clientName', label: 'Client Name', width: 180, render: (row) => <span className="po-ellipsis" title={row.clientName || '-'}>{row.clientName || '-'}</span> },
-    { key: 'distributor', label: 'Distributor', width: 180, render: (row) => <span className="po-ellipsis" title={row.distributor || '-'}>{row.distributor || '-'}</span> },
+    { key: 'poNumber', label: 'PO Number', width: 150, render: (row) => <TextCell value={row.poNumber} /> },
+    { key: 'salesOrderNo', label: 'Sales Order No', width: 160, render: (row) => <TextCell value={row.salesOrderNo} /> },
+    { key: 'vendor', label: 'Vendor', width: 180, render: (row) => <TextCell value={row.vendor} /> },
+    { key: 'clientName', label: 'Client Name', width: 180, render: (row) => <TextCell value={row.clientName} /> },
+    { key: 'distributor', label: 'Distributor', width: 180, render: (row) => <TextCell value={row.distributor} /> },
     { key: 'createdBy', label: 'Created By', width: 260, render: (row) => <CreatedByCell row={row} />, getSortValue: (row) => row.createdAt || '' },
     { key: 'status', label: 'Status', width: 160, render: (row) => <StatusPill value={row.status} /> },
   ], []);

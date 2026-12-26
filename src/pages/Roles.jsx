@@ -2,29 +2,11 @@
 import RecordsTable from '../components/RecordsTable';
 import Dropdown from '../components/Dropdown';
 import Toast, { useToast } from '../components/Toast';
-import { loadRoles, saveRoles } from '../data/roles';
+import { formatRoleUpdatedBy, loadRoles, saveRoles } from '../data/roles';
 import '../components/FilterModal.css';
 import './Roles.css';
 
 const STATUS_OPTIONS = ['Active', 'Inactive'];
-
-function formatUpdatedBy(name, iso) {
-  const safeName = name || '-';
-  if (!iso) return safeName;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return safeName;
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const yyyy = d.getFullYear();
-  let hours = d.getHours();
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-  hours = hours % 12;
-  if (hours === 0) hours = 12;
-  const hh = String(hours).padStart(2, '0');
-  const min = String(d.getMinutes()).padStart(2, '0');
-  const sec = String(d.getSeconds()).padStart(2, '0');
-  return `${safeName} • ${mm}/${dd}/${yyyy} ${hh}:${min}:${sec} ${ampm}`;
-}
 
 function StatusPill({ value }) {
   const v = String(value || '');
@@ -32,7 +14,7 @@ function StatusPill({ value }) {
   return <span className={`roles-status ${cls}`}>{v || '-'}</span>;
 }
 
-export default function Roles({ onCreate }) {
+export default function Roles({ onCreate, onView, onEdit }) {
   const { toast, showToast, hideToast } = useToast(2800);
   const [rows, setRows] = useState(() => loadRoles());
   const [showFilter, setShowFilter] = useState(false);
@@ -43,9 +25,10 @@ export default function Roles({ onCreate }) {
 
   useEffect(() => {
     try {
-      if (sessionStorage.getItem('loomwise-role-toast') === 'created') {
+      const flag = sessionStorage.getItem('loomwise-role-toast');
+      if (flag === 'created' || flag === 'updated') {
         sessionStorage.removeItem('loomwise-role-toast');
-        showToast({ type: 'success', message: 'Role created successfully' });
+        showToast({ type: 'success', message: flag === 'created' ? 'Role created successfully' : 'Role updated successfully' });
       }
     } catch { /* ignore */ }
   }, [showToast]);
@@ -58,14 +41,15 @@ export default function Roles({ onCreate }) {
   const applyFilter = () => { setAppliedStatus(draftStatus); setShowFilter(false); };
   const resetFilter = () => { setDraftStatus(''); setAppliedStatus(''); setShowFilter(false); };
 
-  const toggleStatus = (row) => {
-    setRows((prev) => prev.map((r) => r.id === row.id ? { ...r, status: r.status === 'Active' ? 'Inactive' : 'Active' } : r));
-    showToast({ type: 'success', message: `Role ${row.status === 'Active' ? 'deactivated' : 'activated'}` });
-  };
-
   const columns = useMemo(() => [
     { key: 'name', label: 'Role', width: 260, render: (row) => <span className="rt-cell-text" title={row.name || '-'}>{row.name || '-'}</span> },
-    { key: 'updatedBy', label: 'Updated By', width: 360, render: (row) => <span className="roles-updated" title={formatUpdatedBy(row.updatedBy, row.updatedAt)}>{formatUpdatedBy(row.updatedBy, row.updatedAt)}</span>, getSortValue: (row) => row.updatedAt || '' },
+    {
+      key: 'updatedBy',
+      label: 'Updated By',
+      width: 360,
+      render: (row) => <span className="roles-updated" title={formatRoleUpdatedBy(row.updatedBy, row.updatedAt)}>{formatRoleUpdatedBy(row.updatedBy, row.updatedAt)}</span>,
+      getSortValue: (row) => row.updatedAt || '',
+    },
     { key: 'status', label: 'Status', width: 160, render: (row) => <StatusPill value={row.status} /> },
   ], []);
 
@@ -113,10 +97,10 @@ export default function Roles({ onCreate }) {
         defaultPageSize={10}
         defaultSortKey="name"
         defaultSortDir="asc"
+        portalRowActions={true}
         getRowActions={(row) => [
-          { label: 'View', onClick: () => showToast({ type: 'warning', message: 'View is coming soon' }) },
-          { label: 'Edit', onClick: () => showToast({ type: 'warning', message: 'Edit is coming soon' }) },
-          { label: row.status === 'Active' ? 'Deactivate' : 'Activate', onClick: toggleStatus },
+          { label: 'View', onClick: () => onView && onView(row) },
+          { label: 'Edit', onClick: () => onEdit && onEdit(row) },
         ]}
         minWidth={900}
       />

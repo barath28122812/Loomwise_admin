@@ -2,18 +2,17 @@
 import Dropdown from '../components/Dropdown';
 import DatePicker from '../components/DatePicker';
 import Toast, { useToast } from '../components/Toast';
-import { fetchVendors } from '../data/vendorsStore';
+import { VENDOR_DROPDOWN_OPTIONS, getVendorById } from '../data/vendorOptions';
 import { loadCommercialInvoices } from '../data/commercialInvoices';
+import { loadPurchaseOrders } from '../data/purchaseOrders';
 import { loadPurchasePayments, savePurchasePayments, getNextPurchasePaymentNo, formatMoney } from '../data/purchasePayments';
 import './CreatePurchasePayment.css';
 
-const PAYMENT_TYPES = ['Bank Transfer', 'Cheque', 'Cash', 'Credit Card', 'UPI'];
+const PAYMENT_TYPES = ['Cash On Delivery', 'Card Payment'];
 const ADJUSTMENT_TYPES = ['Discount', 'Write-off', 'Short Payment'];
 const ACCEPTED = ['application/pdf', 'image/jpeg', 'image/jpg'];
 
 function toIso(d) { const y=d.getFullYear(); const m=String(d.getMonth()+1).padStart(2,'0'); const day=String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${day}`; }
-function vendorLabel(v) { return v?.vendorName || v?.companyName || v?.name || v?.vendorId || 'Vendor'; }
-function vendorIdOf(v) { return v?.vendorId || v?.id || vendorLabel(v); }
 function parseAmount(raw) {
   const cleaned = String(raw ?? '').replace(/[^0-9.]/g, '');
   if (!cleaned) return NaN;
@@ -23,7 +22,6 @@ function parseAmount(raw) {
   return Number.isFinite(n) ? n : NaN;
 }
 function formatAmountInput(raw) {
-  // keep user-typed numeric string but normalize to at most 2 decimals
   const cleaned = String(raw ?? '').replace(/[^0-9.]/g, '');
   if (!cleaned) return '';
   const parts = cleaned.split('.');
@@ -35,8 +33,11 @@ function formatAmountInput(raw) {
 export default function CreatePurchasePayment({ onBack, onSaved }) {
   const { toast, showToast, hideToast } = useToast(2800);
   const fileRef = useRef(null);
-  const [vendors, setVendors] = useState([]);
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [invoices, setInvoices] = useState([]);
+  const [purchaseOrders, setPurchaseOrders] = useState([]);
 
   const [paymentNo] = useState(() => getNextPurchasePaymentNo(loadPurchasePayments()));
   const [vendorId, setVendorId] = useState('');
@@ -54,24 +55,45 @@ export default function CreatePurchasePayment({ onBack, onSaved }) {
   const [comments, setComments] = useState('');
   const [errors, setErrors] = useState({});
 
-  useEffect(() => { fetchVendors().then(setVendors).catch(() => setVendors([])); }, []);
   useEffect(() => { setInvoices(loadCommercialInvoices()); }, []);
+  useEffect(() => { setPurchaseOrders(loadPurchaseOrders()); }, []);
 
-  const vendorOptions = useMemo(() => vendors.map((v) => ({ value: vendorIdOf(v), label: `${vendorLabel(v)}${v.vendorId ? ` (${v.vendorId})` : ''}` })), [vendors]);
-  const selectedVendor = vendors.find((v) => vendorIdOf(v) === vendorId);
+  const vendorOptions = useMemo(() => VENDOR_DROPDOWN_OPTIONS, []);
+  const selectedVendor = useMemo(() => getVendorById(vendorId), [vendorId]);
 
   const vendorInvoices = useMemo(() => {
     if (!vendorId) return [];
-    const vName = vendorLabel(selectedVendor).toLowerCase();
+    const vName = String(selectedVendor?.name || '').toLowerCase();
     const vid = String(vendorId).toLowerCase();
-    return invoices.filter((inv) => {
+    const matches = (inv) => {
       const invVendorId = String(inv.vendorId || inv.vendorID || '').toLowerCase();
       const invVendorName = String(inv.vendor || inv.vendorName || '').toLowerCase();
       if (invVendorId) return invVendorId === vid;
       if (invVendorName) return invVendorName === vName;
       return false;
+    };
+    const filtered = invoices.filter(matches);
+    if (filtered.length > 0) return filtered;
+    // Fallback: keep form usable when commercial invoices are not available.
+    const poMatches = purchaseOrders.filter((po) => {
+      const poVendorId = String(po.details?.vendorId || po.vendorId || '').toLowerCase();
+      const poVendorName = String(po.vendor || '').toLowerCase();
+      if (poVendorId) return poVendorId === vid;
+      if (poVendorName) return poVendorName === vName;
+      return false;
     });
-  }, [invoices, vendorId, selectedVendor]);
+    const poSource = poMatches.length > 0 ? poMatches : purchaseOrders;
+    return poSource.map((po) => ({
+      invoiceId: po.poNumber,
+      poId: po.poNumber,
+      poNumber: po.poNumber,
+      invoiceReferenceNumber: po.details?.referenceNumber || po.referenceNumber || '',
+      total: po.total ?? po.invoiceAmount ?? po.amount ?? '',
+      clientName: po.clientName || selectedVendor?.name || '',
+      vendor: po.vendor || selectedVendor?.name || '',
+      vendorId: po.details?.vendorId || po.vendorId || vendorId,
+    }));
+  }, [invoices, vendorId, selectedVendor, purchaseOrders]);
 
   const invoiceOptions = useMemo(() => vendorInvoices.map((inv) => ({
     value: String(inv.invoiceId || inv.poId || inv.id || ''),
@@ -80,7 +102,7 @@ export default function CreatePurchasePayment({ onBack, onSaved }) {
 
   const invoiceAmountNum = parseAmount(invoiceAmount);
   const amountReceivedNum = parseAmount(amountReceived);
-  const receivedLess = Number.isFinite(invoiceAmountNum) && Number.isFinite(amountReceivedNum) && amountReceivedNum < invoiceAmountNum;
+  const receivedLess = Number.isFinite(invoiceAmountNum) && invoiceAmountNum > 0 && Number.isFinite(amountReceivedNum) && amountReceivedNum < invoiceAmountNum;
 
   useEffect(() => {
     if (!receivedLess) {
@@ -98,7 +120,7 @@ export default function CreatePurchasePayment({ onBack, onSaved }) {
     setVendorId(v);
     setInvoiceId(''); setInvoiceRef(''); setInvoiceAmount('');
     setAmountReceived(''); setAdjustmentType(''); setAdjustmentAmount('');
-    setErrors((p) => ({ ...p, vendorId: '', invoiceId: '', amountReceived: '', adjustmentType: '' }));
+    setErrors((p) => ({ ...p, vendorId: '', invoiceId: '', amountReceived: '' }));
   };
 
   const onInvoiceChange = (id) => {
@@ -108,7 +130,7 @@ export default function CreatePurchasePayment({ onBack, onSaved }) {
     const amt = inv?.total ?? inv?.invoiceAmount ?? inv?.amount ?? '';
     setInvoiceAmount(amt === '' || amt === null || amt === undefined ? '' : String(amt));
     setAmountReceived(''); setAdjustmentType(''); setAdjustmentAmount('');
-    setErrors((p) => ({ ...p, invoiceId: '', amountReceived: '', adjustmentType: '' }));
+    setErrors((p) => ({ ...p, invoiceId: '', amountReceived: '' }));
   };
   const addReferenceTags = (raw) => {
     const parts = String(raw || '').split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
@@ -162,11 +184,9 @@ export default function CreatePurchasePayment({ onBack, onSaved }) {
     if (finalTags.length === 0) next.referenceTags = 'Reference Number is required.';
     if (!paymentFile) next.paymentFile = 'Payment References is required.';
     if (!amountReceived.trim()) next.amountReceived = 'Amount received is required.';
-    else if (!Number.isFinite(amountReceivedNum) || amountReceivedNum < 0) next.amountReceived = 'Enter a valid amount.';
-    else if (Number.isFinite(invoiceAmountNum) && amountReceivedNum > invoiceAmountNum) next.amountReceived = 'Amount received cannot be more than Invoice amount.';
-    if (Number.isFinite(invoiceAmountNum) && Number.isFinite(amountReceivedNum) && amountReceivedNum < invoiceAmountNum && !adjustmentType) {
-      next.adjustmentType = 'Adjustment Type is required.';
-    }
+    else if (!Number.isFinite(amountReceivedNum) || amountReceivedNum <= 0) next.amountReceived = 'Amount received must be greater than 0.';
+    else if (Number.isFinite(invoiceAmountNum) && invoiceAmountNum > 0 && amountReceivedNum > invoiceAmountNum) next.amountReceived = 'Amount received cannot be more than Invoice amount.';
+    // Adjustment Type/Amount/Comments are optional and must not block Create.
     setErrors(next);
     if (pendingRef && !next.referenceTags) { setReferenceTags(finalTags); setReferenceInput(''); }
     const keys = Object.keys(next);
@@ -177,38 +197,52 @@ export default function CreatePurchasePayment({ onBack, onSaved }) {
     return { ok: keys.length === 0, finalTags };
   };
 
-  const onCreate = () => {
+  const onCreate = async () => {
+    if (savingRef.current) return;
     const { ok, finalTags } = validate();
     if (!ok) return;
-    const rows = loadPurchasePayments();
-    const inv = vendorInvoices.find((x) => String(x.invoiceId || x.poId || x.id || '') === invoiceId);
-    const invAmt = Number.isFinite(invoiceAmountNum) ? invoiceAmountNum : 0;
-    const recv = Number.isFinite(amountReceivedNum) ? amountReceivedNum : 0;
-    const status = invAmt > 0 && recv >= invAmt ? 'Paid' : 'Confirmed';
-    const record = {
-      paymentNo,
-      poNumber: inv?.poId || inv?.poNumber || inv?.salesOrderNo || '-',
-      clientName: inv?.clientName || inv?.customerName || inv?.distributor || '-',
-      invoiceAmount: invAmt,
-      amountReceived: recv,
-      paymentDate,
-      status,
-      details: {
-        vendorId,
-        vendorName: vendorLabel(selectedVendor),
-        invoiceId,
-        invoiceRef,
-        paymentType,
-        referenceNumbers: finalTags,
-        paymentReferenceFileName: paymentFile?.name || '',
-        adjustmentType: receivedLess ? adjustmentType : '',
-        adjustmentAmount: receivedLess ? (Number.isFinite(invoiceAmountNum - amountReceivedNum) ? Number((invoiceAmountNum - amountReceivedNum).toFixed(2)) : 0) : 0,
-        comments,
-      },
-    };
-    savePurchasePayments([record, ...rows]);
-    try { sessionStorage.setItem('loomwise-purchase-payment-toast', 'created'); } catch { /* ignore */ }
-    onSaved();
+    savingRef.current = true;
+    setSaving(true);
+    setSubmitError('');
+    try {
+      const rows = loadPurchasePayments();
+      const inv = vendorInvoices.find((x) => String(x.invoiceId || x.poId || x.id || '') === invoiceId);
+      const invAmt = Number.isFinite(invoiceAmountNum) ? invoiceAmountNum : 0;
+      const recv = Number.isFinite(amountReceivedNum) ? amountReceivedNum : 0;
+      const status = invAmt > 0 && recv >= invAmt ? 'Paid' : 'Confirmed';
+      const resolvedPaymentNo = getNextPurchasePaymentNo(rows);
+      const record = {
+        paymentNo: resolvedPaymentNo,
+        poNumber: inv?.poId || inv?.poNumber || inv?.salesOrderNo || '',
+        clientName: selectedVendor?.name || '',
+        invoiceAmount: invAmt,
+        amountReceived: recv,
+        paymentDate,
+        status,
+        details: {
+          vendorId,
+          vendorName: selectedVendor?.name || '',
+          invoiceId,
+          invoiceRef,
+          paymentType,
+          referenceNumbers: finalTags,
+          paymentReferenceFileName: paymentFile?.name || '',
+          adjustmentType: receivedLess ? adjustmentType : '',
+          adjustmentAmount: receivedLess ? (Number.isFinite(invoiceAmountNum - amountReceivedNum) ? Number((invoiceAmountNum - amountReceivedNum).toFixed(2)) : 0) : '',
+          comments,
+        },
+      };
+      savePurchasePayments([record, ...rows]);
+      try { sessionStorage.setItem('loomwise-purchase-payment-toast', 'created'); } catch { /* ignore */ }
+      onSaved();
+    } catch (error) {
+      const message = error?.message || 'Unable to save the payment. Please try again.';
+      setSubmitError(message);
+      showToast({ type: 'error', message });
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
   return (
     <div className="cpp-page">
@@ -229,13 +263,13 @@ export default function CreatePurchasePayment({ onBack, onSaved }) {
           </div>
           <div className="cpp-field" data-err="vendorId">
             <label className="cpp-label">Vendor<span className="cpp-req">*</span></label>
-            <Dropdown id="cpp-vendor" label="Vendor" options={vendorOptions} value={vendorId} placeholder="Select Vendor" onChange={onVendorChange} className="cpp-dd" />
+            <Dropdown id="cpp-vendor" label="Vendor" options={vendorOptions} value={vendorId} placeholder="Select Vendor" onChange={onVendorChange} className={`cpp-dd${errors.vendorId ? ' cpp-dd--err' : ''}`} searchable searchPlaceholder="Search Vendor" />
             {errors.vendorId && <p className="cpp-error">{errors.vendorId}</p>}
           </div>
           <div className="cpp-field" data-err="invoiceId">
             <label className="cpp-label">Invoice id<span className="cpp-req">*</span></label>
             <div className={!vendorId ? 'cpp-disabled-wrap' : ''}>
-              <Dropdown id="cpp-invoice" label="Invoice id" options={invoiceOptions} value={invoiceId} placeholder="Select Invoice" onChange={onInvoiceChange} className="cpp-dd" disabled={!vendorId} />
+              <Dropdown id="cpp-invoice" label="Invoice id" options={invoiceOptions} value={invoiceId} placeholder={vendorId ? 'Select Invoice' : 'Select Vendor first'} onChange={onInvoiceChange} className={`cpp-dd${errors.invoiceId ? ' cpp-dd--err' : ''}`} disabled={!vendorId} searchable searchPlaceholder="Search Invoice" />
             </div>
             {errors.invoiceId && <p className="cpp-error">{errors.invoiceId}</p>}
           </div>
@@ -256,7 +290,7 @@ export default function CreatePurchasePayment({ onBack, onSaved }) {
 
           <div className="cpp-field" data-err="paymentType">
             <label className="cpp-label">Payment Type<span className="cpp-req">*</span></label>
-            <Dropdown id="cpp-payment-type" label="Payment Type" options={PAYMENT_TYPES.map((v)=>({value:v,label:v}))} value={paymentType} placeholder="Select Payment Type" onChange={(v)=>{setPaymentType(v); setFieldError('paymentType','');}} className="cpp-dd" />
+            <Dropdown id="cpp-payment-type" label="Payment Type" options={PAYMENT_TYPES.map((v)=>({value:v,label:v}))} value={paymentType} placeholder="Select Payment Type" onChange={(v)=>{setPaymentType(v); setFieldError('paymentType','');}} className={`cpp-dd${errors.paymentType ? ' cpp-dd--err' : ''}`} />
             {errors.paymentType && <p className="cpp-error">{errors.paymentType}</p>}
           </div>
           <div className="cpp-field" data-err="referenceTags">
@@ -327,7 +361,10 @@ export default function CreatePurchasePayment({ onBack, onSaved }) {
         </div>
 
         <div className="cpp-form-footer">
-          <button type="button" className="cpp-create-btn" onClick={onCreate}>Create</button>
+          {submitError && <p className="cpp-error cpp-submit-error" role="alert">{submitError}</p>}
+          <button type="button" className="cpp-create-btn" onClick={onCreate} disabled={saving} aria-busy={saving}>
+            {saving ? <><span className="cpp-spinner" aria-hidden="true" />Creating...</> : 'Create'}
+          </button>
         </div>
       </section>
 

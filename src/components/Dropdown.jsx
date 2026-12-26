@@ -36,6 +36,9 @@ export default function Dropdown({
   checkInRadio = false,
   flipChevron = false,
   menuMaxHeight = 400,
+  closeOnEscape = false,
+  placement = 'auto',
+  focusOptions = false,
 }) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState(null);
@@ -52,23 +55,43 @@ export default function Dropdown({
   const updatePosition = useCallback(() => {
     const rect = triggerRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const menuLimit = searchable ? menuMaxHeight : 380;
-    const desiredHeight = Math.min(menuLimit, 52 + (searchable ? 48 : 0) + options.length * 54);
+    if (placement === 'below') {
+      const wanted = Math.min(320, Math.max(1, options.length) * 44 + 12);
+      const below = window.innerHeight - rect.bottom - 20;
+      const above = rect.top - 20;
+      const openAbove = below < Math.min(wanted, 140) && above > below;
+      setPosition({
+        left: Math.max(12, Math.min(rect.left, window.innerWidth - rect.width - 12)),
+        width: Math.min(rect.width, window.innerWidth - 24),
+        maxHeight: Math.min(wanted, openAbove ? above : Math.max(below, 60)),
+        ...(openAbove ? { bottom: window.innerHeight - rect.top + 8 } : { top: rect.bottom + 8 }),
+      });
+      return;
+    }
+    const menuLimit = Math.min(searchable ? menuMaxHeight : 380, window.innerHeight - 24);
+    const desiredHeight = Math.min(menuLimit, 52 + (searchable ? 48 : 0) + options.length * 44);
     const spaceBelow = window.innerHeight - rect.bottom - 12;
     const spaceAbove = rect.top - 12;
-    const openAbove = flip && spaceBelow < desiredHeight && spaceAbove > spaceBelow;
+    const openAbove = (flip || spaceBelow < desiredHeight) && spaceAbove > spaceBelow;
     const availableSpace = openAbove ? spaceAbove : spaceBelow;
-    const maxHeight = Math.max(120, Math.min(menuLimit, availableSpace));
+    const maxHeight = Math.max(120, Math.min(menuLimit, Math.max(120, availableSpace)));
+    const width = Math.min(rect.width, window.innerWidth - 24);
     setPosition({
-      left: rect.left,
-      top: openAbove ? Math.max(8, rect.top - maxHeight - 8) : rect.bottom + 8,
-      width: rect.width,
+      left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)),
+      top: openAbove ? Math.max(12, rect.top - maxHeight - 8) : Math.min(rect.bottom + 8, window.innerHeight - maxHeight - 12),
+      width,
       maxHeight,
     });
-  }, [flip, menuMaxHeight, options.length, searchable]);
+  }, [flip, menuMaxHeight, options.length, placement, searchable]);
 
   useLayoutEffect(() => {
     if (!open) return undefined;
+    if (placement === 'below') {
+      // Make room under the box first, so the list can open below it.
+      const wanted = Math.min(320, Math.max(1, options.length) * 44 + 12);
+      const missing = (triggerRef.current?.getBoundingClientRect().bottom || 0) + wanted + 20 - window.innerHeight;
+      if (missing > 0) window.scrollBy({ top: missing, behavior: 'instant' });
+    }
     updatePosition();
     window.addEventListener('resize', updatePosition);
     window.addEventListener('scroll', updatePosition, true);
@@ -76,11 +99,19 @@ export default function Dropdown({
       window.removeEventListener('resize', updatePosition);
       window.removeEventListener('scroll', updatePosition, true);
     };
-  }, [open, updatePosition]);
+  }, [open, options.length, placement, updatePosition]);
 
   useEffect(() => {
     if (open && searchable) searchRef.current?.focus();
   }, [open, searchable]);
+
+  const positioned = Boolean(position);
+  useEffect(() => {
+    if (!open || !positioned || !focusOptions) return;
+    const target = optionsRef.current?.querySelector('[aria-selected="true"]') || optionsRef.current?.querySelector('[role="option"]');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  }, [open, positioned, focusOptions]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -88,13 +119,29 @@ export default function Dropdown({
       if (triggerRef.current?.contains(event.target) || menuRef.current?.contains(event.target)) return;
       setOpen(false);
     };
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
     document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [open]);
+    if (closeOnEscape) document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      if (closeOnEscape) document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, closeOnEscape]);
 
   const handleKeyDown = (event) => {
     if (event.key === 'Escape') {
       event.stopPropagation();
+      setOpen(false);
+      triggerRef.current?.focus();
+      return;
+    }
+
+    if (focusOptions && event.key === 'Tab') {
+      // The list is at the end of the document; continue tabbing from the box instead.
       setOpen(false);
       triggerRef.current?.focus();
       return;
@@ -138,7 +185,7 @@ export default function Dropdown({
       ref={menuRef}
       role="listbox"
       aria-label={label}
-      style={{ left: `${position.left}px`, top: `${position.top}px`, width: `${position.width}px`, maxHeight: `${position.maxHeight}px` }}
+      style={{ left: `${position.left}px`, top: position.top == null ? 'auto' : `${position.top}px`, bottom: position.bottom == null ? undefined : `${position.bottom}px`, width: `${position.width}px`, maxHeight: `${position.maxHeight}px` }}
       onKeyDown={handleKeyDown}
     >
       <button type="button" className="lw-dropdown-menu__scroll" aria-label="Scroll options up" onClick={() => scrollOptions(-1)}>

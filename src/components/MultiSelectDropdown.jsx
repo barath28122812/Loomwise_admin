@@ -22,6 +22,8 @@ export default function MultiSelectDropdown({
   disabled = false,
   searchable = true,
   searchPlaceholder = 'Search...',
+  emptyMessage = 'No options found',
+  closeOnEscape = false,
 }) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState(null);
@@ -74,9 +76,18 @@ export default function MultiSelectDropdown({
       if (triggerRef.current?.contains(event.target) || menuRef.current?.contains(event.target)) return;
       setOpen(false);
     };
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
     document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [open]);
+    if (closeOnEscape) document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      if (closeOnEscape) document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, closeOnEscape]);
 
   const toggle = (val) => {
     if (selectedSet.has(val)) onChange(value.filter((v) => v !== val));
@@ -140,7 +151,7 @@ export default function MultiSelectDropdown({
             </button>
           );
         })}
-        {visibleOptions.length === 0 && <div className="lw-msd-menu__empty">No options found</div>}
+        {visibleOptions.length === 0 && <div className="lw-msd-menu__empty">{emptyMessage}</div>}
       </div>
     </div>
   );

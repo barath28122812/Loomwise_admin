@@ -3,11 +3,11 @@ import RecordsTable from '../components/RecordsTable';
 import Dropdown from '../components/Dropdown';
 import MultiSelectDropdown from '../components/MultiSelectDropdown';
 import Toast, { useToast } from '../components/Toast';
-import { loadProducts, saveProducts } from '../data/products';
+import { loadProducts } from '../data/products';
+import { CATEGORY_OPTIONS, toProductOptions } from '../data/productOptions';
 import '../components/FilterModal.css';
 import './Products.css';
 
-const CATEGORY_OPTIONS = ['Test', '1/4 Zipper', 'Polo', 'Hoodie', 'Others'];
 const STATUS_OPTIONS = ['Active', 'Inactive'];
 
 function StatusPill({ value }) {
@@ -16,7 +16,7 @@ function StatusPill({ value }) {
   return <span className={`prod-status ${cls}`}>{v}</span>;
 }
 
-export default function Products({ onCreate }) {
+export default function Products({ onCreate, onView, onEdit, onClone }) {
   const { toast, showToast, hideToast } = useToast(2800);
   const [rows, setRows] = useState(() => loadProducts());
   const [showFilter, setShowFilter] = useState(false);
@@ -24,15 +24,20 @@ export default function Products({ onCreate }) {
   const [draftStatus, setDraftStatus] = useState('');
   const [applied, setApplied] = useState({ categories: [], status: '' });
 
-  useEffect(() => { saveProducts(rows); }, [rows]);
-
   useEffect(() => {
-    try {
-      if (sessionStorage.getItem('loomwise-product-toast') === 'created') {
+    // The timeout lets React's development double mount cancel the first run, so the message still closes itself.
+    const timer = window.setTimeout(() => {
+      try {
+        const message = {
+          created: 'Product created successfully',
+          updated: 'Product updated successfully',
+          cloned: 'Product cloned successfully',
+        }[sessionStorage.getItem('loomwise-product-toast')];
         sessionStorage.removeItem('loomwise-product-toast');
-        showToast({ type: 'success', message: 'Product created successfully' });
-      }
-    } catch { /* ignore */ }
+        if (message) showToast({ type: 'success', message });
+      } catch { /* session storage unavailable */ }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [showToast]);
 
   const refresh = () => { setRows(loadProducts()); showToast({ type: 'success', message: 'Products refreshed' }); };
@@ -65,10 +70,13 @@ export default function Products({ onCreate }) {
     setShowFilter(false);
   };
 
-  const toggleStatus = (row) => {
-    setRows((prev) => prev.map((r) => r.productId === row.productId ? { ...r, status: r.status === 'Active' ? 'Inactive' : 'Active' } : r));
-    showToast({ type: 'success', message: `Product ${row.status === 'Active' ? 'deactivated' : 'activated'}` });
-  };
+  function RowIcon({ name }) {
+    const common = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '1.8', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
+    if (name === 'view') return <svg {...common}><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>;
+    if (name === 'edit') return <svg {...common}><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>;
+    if (name === 'clone') return <svg {...common}><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>;
+    return null;
+  }
 
   const columns = useMemo(() => [
     { key: 'productId', label: 'Product Code', width: 150, render: (row) => <span className="rt-cell-text" title={row.productId || '-'}>{row.productId || '-'}</span> },
@@ -119,12 +127,13 @@ export default function Products({ onCreate }) {
         filterActive={filterActive}
         pageSizeOptions={[10, 20, 50]}
         defaultPageSize={10}
-        defaultSortKey="productId"
-        defaultSortDir="asc"
+        portalRowActions={true}
+        closeRowMenuOnScroll={true}
+        rowMenuHeight={150}
         getRowActions={(row) => [
-          { label: 'View', onClick: () => showToast({ type: 'warning', message: 'View is coming soon' }) },
-          { label: 'Edit', onClick: () => showToast({ type: 'warning', message: 'Edit is coming soon' }) },
-          { label: row.status === 'Active' ? 'Deactivate' : 'Activate', onClick: toggleStatus },
+          { label: 'View', icon: <RowIcon name="view" />, onClick: () => onView && onView(row) },
+          { label: 'Edit', icon: <RowIcon name="edit" />, onClick: () => onEdit && onEdit(row) },
+          { label: 'Clone', icon: <RowIcon name="clone" />, onClick: () => onClone && onClone(row) },
         ]}
         minWidth={1100}
       />
@@ -145,7 +154,7 @@ export default function Products({ onCreate }) {
                   <MultiSelectDropdown
                     id="prod-filter-category"
                     label="Category"
-                    options={CATEGORY_OPTIONS.map((c) => ({ value: c, label: c }))}
+                    options={toProductOptions(CATEGORY_OPTIONS, ...rows.map((row) => row.category))}
                     value={draftCategories}
                     placeholder="Select Category"
                     onChange={setDraftCategories}

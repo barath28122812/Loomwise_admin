@@ -4,6 +4,7 @@ import {
   MOCK_PRODUCTS,
   MOCK_PROJECT_TYPES,
 } from '../data/designRequestOptionFixtures.js';
+import { fetchDashboardMock } from '../data/dashboardMock.js';
 
 const TRENDING_KEY = 'loomwise-trending-designs';
 const DESIGN_REQUESTS_KEY = 'loomwise-design-requests';
@@ -14,6 +15,7 @@ const fileUrls = new Map();
 export function isMockApiPath(path) {
   const { pathname } = new URL(path, window.location.origin);
   return [
+    '/api/dashboard',
     '/api/trending-designs',
     '/api/design-requests',
     '/api/distributors',
@@ -392,6 +394,12 @@ async function handleMockRequest(path, options = {}) {
   const method = String(options.method || 'GET').toUpperCase();
   const body = options.body;
 
+  if (url.pathname === '/api/dashboard' && method === 'GET') {
+    return jsonResponse(await fetchDashboardMock({
+      from: url.searchParams.get('from') || '',
+      to: url.searchParams.get('to') || '',
+    }));
+  }
   if (url.pathname.startsWith('/api/trending-designs')) return handleTrendingDesigns(url, method, body);
   if (url.pathname.startsWith('/api/design-requests')) return handleDesignRequests(url, method, body);
   if (url.pathname === '/api/distributors' && method === 'GET') return jsonResponse(MOCK_DISTRIBUTORS);

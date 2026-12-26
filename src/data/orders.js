@@ -43,6 +43,15 @@ export function saveOrders(rows) {
   localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(rows));
 }
 
+export async function createOrder(record) {
+  // Give the saving state a moment to render before persisting.
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const rows = loadOrders();
+  const saved = { ...record, orderId: getNextOrderId(rows) };
+  saveOrders([saved, ...rows]);
+  return saved;
+}
+
 export function getNextOrderId(rows) {
   let max = 700;
   for (const row of rows || []) {

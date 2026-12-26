@@ -38,6 +38,10 @@
 .co-dd .lw-dropdown__trigger:disabled { background:#F9FAFB; color:#D1D5DB; border-color:#D1D5DB; }
 .co-disabled-wrap .lw-dropdown__placeholder { color:#D1D5DB !important; }
 .co-disabled-wrap .lw-dropdown__chevron { color:#D1D5DB; }
+.co-readonly-wrap { pointer-events:none; }
+.co-readonly-wrap .lw-dropdown__trigger { background:#F9FAFB; color:#6B7280; border-color:#D1D5DB; }
+.co-readonly-wrap .lw-dropdown__chevron { color:#9CA3AF; }
+.co-dd--err .lw-dropdown__trigger { border-color:#EF4444; }
 
 .co-date-readonly { min-height:64px; box-sizing:border-box; border:1px solid #D1D5DB; border-radius:12px; background:#F9FAFB; padding:0 20px; display:flex; align-items:center; gap:14px; color:#6B7280; }
 .co-date-readonly__icon { color:#F97316; display:inline-flex; }
@@ -59,9 +63,13 @@
 .co-checkbox__box { width:22px; height:22px; border:1.5px solid #D1D5DB; border-radius:4px; background:#fff; display:inline-flex; align-items:center; justify-content:center; color:#fff; flex:0 0 auto; }
 .co-checkbox__box--checked { background:#F97316; border-color:#F97316; }
 
-.co-form-footer { margin-top:28px; padding-top:24px; border-top:1px solid #E5E7EB; display:flex; justify-content:flex-end; }
-.co-save-btn { min-width:170px; height:56px; padding:0 34px; border-radius:999px; border:1px solid #F97316; background:#F97316; color:#fff; font-size:18px; font-weight:600; font-family:var(--font-sans); cursor:pointer; }
+.co-form-footer { margin-top:28px; padding-top:24px; border-top:1px solid #E5E7EB; display:flex; justify-content:flex-end; align-items:center; }
+.co-submit-error { margin:0 16px 0 0; }
+.co-save-btn { min-width:170px; height:56px; padding:0 34px; border-radius:999px; border:1px solid #F97316; background:#F97316; color:#fff; font-size:18px; font-weight:600; font-family:var(--font-sans); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:10px; }
 .co-save-btn:hover { background:#EA580C; border-color:#EA580C; }
+.co-save-btn:disabled { opacity:0.8; cursor:not-allowed; }
+.co-spinner { width:18px; height:18px; border-radius:50%; border:2px solid rgba(255,255,255,0.45); border-top-color:#fff; animation:co-spin 0.7s linear infinite; }
+@keyframes co-spin { to { transform:rotate(360deg); } }
 
 .co-soon { padding:40px 0 10px 0; }
 .co-soon__title { margin:0 0 8px 0; font-size:28px; font-weight:700; color:#111827; }

@@ -85,7 +85,7 @@ function getInitialOpenGroups(activePage) {
   return next
 }
 
-export default function Sidebar({ activePage, onNavigate, mobileOpen, onCloseMobile, onHoverChange }) {
+export default function Sidebar({ activePage, onNavigate, mobileOpen, onCloseMobile, onHoverChange, region = 'UK', onRegionChange }) {
   const [expanded, setExpanded] = useState(false)
   const [openGroups, setOpenGroups] = useState(() => getInitialOpenGroups(activePage))
   const navRef = useRef(null)
@@ -165,6 +165,13 @@ export default function Sidebar({ activePage, onNavigate, mobileOpen, onCloseMob
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
+      <label className="sidebar__mobile-region" htmlFor="drawer-region-select">
+        <span>Region</span>
+        <select id="drawer-region-select" value={region} onChange={(event) => onRegionChange?.(event.target.value)}>
+          <option value="UK">UK</option>
+          <option value="EUR">EUR</option>
+        </select>
+      </label>
       <nav className="sidebar__nav" aria-label="Sidebar menu" ref={navRef}>
         {NAV_ITEMS.map((item) => {
           const hasChildren = Array.isArray(item.children) && item.children.length > 0

@@ -29,25 +29,34 @@ import CreatePurchasePayment from './pages/CreatePurchasePayment'
 import ProductionMilestones from './pages/ProductionMilestones'
 import Shipments from './pages/Shipments'
 import CreateShipment from './pages/CreateShipment'
+import ShipmentDetail from './pages/ShipmentDetail'
 import FreightInvoices from './pages/FreightInvoices'
 import CreateFreightInvoice from './pages/CreateFreightInvoice'
+import FreightInvoiceDetail from './pages/FreightInvoiceDetail'
+import { getFreightInvoiceById } from './data/freightInvoices'
 import QuoteList from './pages/QuoteList'
 import CreateQuote from './pages/CreateQuote'
 import PaymentReceipts from './pages/PaymentReceipts'
 import CreatePaymentReceipt from './pages/CreatePaymentReceipt'
+import PaymentReceiptDetail from './pages/PaymentReceiptDetail'
 import AccessHistory from './pages/AccessHistory'
 import Users from './pages/Users'
 import CreateUser from './pages/CreateUser'
 import Roles from './pages/Roles'
 import CreateRole from './pages/CreateRole'
+import ViewRole from './pages/ViewRole'
+import EditRole from './pages/EditRole'
 import ProcessFlow from './pages/ProcessFlow'
 import CreateProcessFlow from './pages/CreateProcessFlow'
+import ProcessFlowForm from './pages/ProcessFlowForm'
 import Bank from './pages/Bank'
 import CreateBank from './pages/CreateBank'
+import BankForm from './pages/BankForm'
 import Branch from './pages/Branch'
 import CreateBranch from './pages/CreateBranch'
+import BranchForm from './pages/BranchForm'
 import Products from './pages/Products'
-import CreateProduct from './pages/CreateProduct'
+import ProductForm from './pages/CreateProduct'
 import OrganizationSettings from './pages/OrganizationSettings'
 import Department from './pages/Department'
 import DataSetup from './pages/DataSetup'
@@ -55,6 +64,8 @@ import PaymentConfiguration from './pages/PaymentConfiguration'
 import PlaceholderPage from './pages/PlaceholderPage'
 import Login from './pages/Login'
 import VendorOnboarding from './pages/VendorOnboarding'
+import { getUserById } from './data/users'
+import { TOPBAR_BRANCHES, getSelectableTopbarBranchOptions } from './data/topbarBranches'
 import { useAuth } from './auth/AuthContext.jsx'
 import { apiFetch } from './api'
 import './App.css'
@@ -91,23 +102,41 @@ const PAGE_TITLES = {
   'purchase-production-milestone': 'Production Milestone',
   shipment: 'Shipment',
   'shipment-create': 'New Shipment',
+  'shipment-view': 'View Shipment',
   'invoices-freight': 'Invoices-Freight',
   'invoices-freight-create': 'New Invoice-Freight',
+  'invoices-freight-view': 'View Invoice-Freight',
+  'invoices-freight-edit': 'Edit Invoice-Freight',
   'payment-receipt': 'Payment Receipt',
   'payment-receipt-create': 'New Payment Receipt',
+  'payment-receipt-view': 'View Payment Receipt',
   'access-history': 'Access History',
   'setup-users': 'Users',
   'setup-users-create': 'New User',
+  'setup-users-view': 'View User',
+  'setup-users-edit': 'Edit User',
   'setup-roles': 'Roles',
   'setup-roles-create': 'New Role',
+  'setup-roles-view': 'View Role',
+  'setup-roles-edit': 'Edit Role',
   'setup-process-flow': 'Process Flow',
   'setup-process-flow-create': 'New Process Flow',
+  'setup-process-flow-view': 'View Process Flow',
+  'setup-process-flow-edit': 'Edit Process Flow',
+  'setup-process-flow-clone': 'Clone Process Flow',
   'setup-bank': 'Bank',
   'setup-bank-create': 'New Bank',
+  'setup-bank-view': 'View Bank',
+  'setup-bank-edit': 'Edit Bank',
   'setup-branch': 'Branch',
   'setup-branch-create': 'New Branch',
+  'setup-branch-view': 'View Branch',
+  'setup-branch-edit': 'Edit Branch',
   products: 'Products',
   'products-create': 'New Product',
+  'products-view': 'View Product',
+  'products-edit': 'Edit Product',
+  'products-clone': 'Clone Product',
   'settings-organization': 'Organization settings',
   'settings-department': 'Department',
   'settings-data-setup': 'Data Setup',
@@ -144,21 +173,37 @@ const PAGE_PATHS = {
   'shipment-create': '/shipment/create',
   'invoices-freight': '/invoices-freight',
   'invoices-freight-create': '/invoices-freight/create',
+  'invoices-freight-view': '/invoices-freight/view',
+  'invoices-freight-edit': '/invoices-freight/edit',
   'payment-receipt': '/payment-receipt',
   'payment-receipt-create': '/payment-receipt/create',
   'access-history': '/access-history',
   'setup-users': '/setup/users',
   'setup-users-create': '/setup/users/create',
+  'setup-users-view': '/setup/users/view',
+  'setup-users-edit': '/setup/users/edit',
   'setup-roles': '/setup/roles',
   'setup-roles-create': '/setup/roles/create',
+  'setup-roles-view': '/setup/roles/view',
+  'setup-roles-edit': '/setup/roles/edit',
   'setup-process-flow': '/setup/process-flow',
   'setup-process-flow-create': '/setup/process-flow/create',
+  'setup-process-flow-view': '/setup/process-flow/view',
+  'setup-process-flow-edit': '/setup/process-flow/edit',
+  'setup-process-flow-clone': '/setup/process-flow/clone',
   'setup-bank': '/setup/bank',
   'setup-bank-create': '/setup/bank/create',
+  'setup-bank-view': '/setup/bank/view',
+  'setup-bank-edit': '/setup/bank/edit',
   'setup-branch': '/setup/branch',
   'setup-branch-create': '/setup/branch/create',
+  'setup-branch-view': '/setup/branch/view',
+  'setup-branch-edit': '/setup/branch/edit',
   products: '/products',
   'products-create': '/products/create',
+  'products-view': '/products/view',
+  'products-edit': '/products/edit',
+  'products-clone': '/products/clone',
   'settings-organization': '/settings/organization-settings',
   'settings-department': '/settings/department',
   'settings-data-setup': '/settings/data-setup',
@@ -184,11 +229,30 @@ function designConceptTemplateIdFromPath(pathname) {
   return match ? decodeURIComponent(match[1]) : null
 }
 
+function shipmentIdFromPath(pathname) {
+  const clean = (pathname || '/').replace(/\/+$/, '') || '/'
+  const match = clean.match(/^\/shipment\/([^/]+)$/)
+  if (!match) return null
+  const id = decodeURIComponent(match[1])
+  if (!id || id.toLowerCase() === 'create') return null
+  return id
+}
+
+function paymentReceiptIdFromPath(pathname) {
+  const match = (pathname || '').match(/^\/payment-receipt\/([^/]+)\/view\/?$/)
+  return match ? decodeURIComponent(match[1]) : null
+}
+
 function pageFromPath(pathname, search = window.location.search) {
   const clean = (pathname || '/').replace(/\/+$/, '') || '/'
-  if (clean === '/' || clean === '/catalog') return 'dashboard'
+  if (clean === '/' || clean === '/catalog' || clean === '/admin' || clean === '/admin/index.html') return 'dashboard'
   if (clean.split('?')[0] === '/contacts/view') return 'contacts-view'
   if (clean === '/design/design-request/view') return 'design-request-view'
+  const pfMatch = clean.match(/^\/setup\/process-flow\/(view|edit|clone)\/(.+)$/)
+  if (pfMatch) return `setup-process-flow-${pfMatch[1]}`
+  if (clean === '/invoices-freight/view') return 'invoices-freight-view'
+  if (clean === '/invoices-freight/edit') return 'invoices-freight-edit'
+  if (paymentReceiptIdFromPath(clean)) return 'payment-receipt-view'
   if (clean === '/module-vendor/create' || clean === '/vendors/create') return 'vendors-create'
   if (clean === '/module-vendor' || clean === '/vendors') {
     const mode = new URLSearchParams(search || '').get('mode')
@@ -196,6 +260,7 @@ function pageFromPath(pathname, search = window.location.search) {
     if (mode === 'edit') return 'vendors-edit'
     return 'vendors'
   }
+  if (shipmentIdFromPath(clean)) return 'shipment-view'
   if (designRepositoryIdFromPath(clean)) return 'design-repository-detail'
   if (designConceptTemplateIdFromPath(clean)) return 'design-concept-template'
   const match = Object.entries(PAGE_PATHS).find(([, path]) => path === clean)
@@ -205,10 +270,11 @@ function pageFromPath(pathname, search = window.location.search) {
 function getRedirectTarget() {
   const params = new URLSearchParams(window.location.search)
   const redirect = params.get('redirect')
-  if (redirect && redirect.startsWith('/') && !redirect.startsWith('//')) {
+  // Only pages of this app: no other website, and not the login page itself.
+  if (redirect && /^\/(?![/\\])/.test(redirect) && !isLoginPath(redirect.split(/[?#]/)[0])) {
     return redirect
   }
-  return '/dashboard'
+  return '/admin'
 }
 
 function isLoginPath(pathname) {
@@ -225,7 +291,7 @@ function isVendorOnboardingPath(pathname) {
 }
 
 export default function App() {
-  const { user, loading, logout } = useAuth()
+  const { user, loading, authError, logout, refresh } = useAuth()
   const [activePage, setActivePage] = useState(() => pageFromPath(window.location.pathname, window.location.search))
   const [designRepositoryId, setDesignRepositoryId] = useState(() => designRepositoryIdFromPath(window.location.pathname))
   const [designConceptTemplateId, setDesignConceptTemplateId] = useState(() => designConceptTemplateIdFromPath(window.location.pathname))
@@ -234,7 +300,10 @@ export default function App() {
   const [sidebarExpanded, setSidebarExpanded] = useState(false)
   const [region, setRegion] = useState(() => {
     const saved = localStorage.getItem('loomwise-region')
-    return saved === 'EUR' || saved === 'UK' ? saved : 'UK'
+    const options = getSelectableTopbarBranchOptions(saved || '')
+    if (saved && options.some((branch) => branch.value === saved)) return saved
+    if (options.length > 0) return options[0].value
+    return 'UK'
   })
   const [contacts, setContacts] = useState(() => {
     try {
@@ -273,6 +342,14 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setMobileNavOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  useEffect(() => {
     if (loading) return
 
     const path = window.location.pathname
@@ -298,9 +375,10 @@ export default function App() {
     if (user && onLogin) {
       const target = getRedirectTarget()
       window.history.replaceState({}, '', target)
-      setActivePage(pageFromPath(target, window.location.search))
-      setDesignRepositoryId(designRepositoryIdFromPath(target))
-      setDesignConceptTemplateId(designConceptTemplateIdFromPath(target))
+      setActivePage(pageFromPath(window.location.pathname, window.location.search))
+      setDesignRepositoryId(designRepositoryIdFromPath(window.location.pathname))
+      setDesignConceptTemplateId(designConceptTemplateIdFromPath(window.location.pathname))
+      setOrderStepState(orderStepFromSearch(window.location.search))
       setAuthPath(target)
     }
   }, [loading, user])
@@ -315,16 +393,18 @@ export default function App() {
     setMobileNavOpen(false)
   }
 
-  const handleNavigate = (pageId) => {
+  const handleNavigate = (pageId, opts) => {
     setActivePage(pageId)
     setDesignRepositoryId(null)
     setDesignConceptTemplateId(null)
     setMobileNavOpen(false)
-    const path = PAGE_PATHS[pageId] || `/${pageId}`
-    if (window.location.pathname !== path || window.location.search) {
+    const base = PAGE_PATHS[pageId] || `/${pageId}`
+    const qs = opts?.query ? `?${new URLSearchParams(opts.query).toString()}` : ''
+    const path = `${base}${qs}`
+    if (window.location.pathname + window.location.search !== path) {
       window.history.pushState({ pageId }, '', path)
     }
-    setAuthPath(path)
+    setAuthPath(base)
   }
 
   const openCreateOrder = (step = 'basic-details') => {
@@ -392,12 +472,14 @@ export default function App() {
   }
 
   const handleLoginSuccess = (target) => {
-    const requestedTarget = target && target.startsWith('/') && !target.startsWith('//') ? target : '/dashboard'
+    const requestedTarget = target && /^\/(?![/\\])/.test(target) ? target : '/admin'
     const safeTarget = requestedTarget === '/' || requestedTarget === '/catalog' ? '/dashboard' : requestedTarget
     window.history.replaceState({}, '', safeTarget)
     const targetUrl = new URL(safeTarget, window.location.origin)
     setActivePage(pageFromPath(targetUrl.pathname, targetUrl.search))
-    setDesignRepositoryId(designRepositoryIdFromPath(safeTarget))
+    setDesignRepositoryId(designRepositoryIdFromPath(targetUrl.pathname))
+    setDesignConceptTemplateId(designConceptTemplateIdFromPath(targetUrl.pathname))
+    setOrderStepState(orderStepFromSearch(targetUrl.search))
     setAuthPath(safeTarget)
   }
 
@@ -524,7 +606,7 @@ export default function App() {
       return <PurchaseOrders onCreate={() => handleNavigate('purchase-orders-create')} />
     }
     if (activePage === 'purchase-orders-create') {
-      return <CreatePurchaseOrder onBack={() => handleNavigate('purchase-orders')} onSaved={() => handleNavigate('purchase-orders')} />
+      return <CreatePurchaseOrder onBack={() => handleNavigate('purchase-orders')} onSaved={(record) => record?.poNumber ? navigateTo(`/purchase/orders?created=${encodeURIComponent(record.poNumber)}`) : handleNavigate('purchase-orders')} />
     }
     if (activePage === 'purchase-payment') {
       return <PurchasePayments onCreate={() => handleNavigate('purchase-payment-create')} />
@@ -536,61 +618,175 @@ export default function App() {
       return <ProductionMilestones />
     }
     if (activePage === 'shipment') {
-      return <Shipments onCreate={() => handleNavigate('shipment-create')} />
+      return (
+        <Shipments
+          onCreate={() => handleNavigate('shipment-create')}
+          onView={(row) => navigateTo(`/shipment/${encodeURIComponent(row.shipmentId)}`)}
+        />
+      )
     }
     if (activePage === 'shipment-create') {
       return <CreateShipment onBack={() => handleNavigate('shipment')} onSaved={() => handleNavigate('shipment')} />
     }
+    if (activePage === 'shipment-view') {
+      const shipmentId = shipmentIdFromPath(window.location.pathname) || new URLSearchParams(window.location.search).get('id')
+      return <ShipmentDetail key={shipmentId || 'missing'} shipmentId={shipmentId} onBack={() => handleNavigate('shipment')} />
+    }
     if (activePage === 'invoices-freight') {
-      return <FreightInvoices onCreate={() => handleNavigate('invoices-freight-create')} />
+      return (
+        <FreightInvoices
+          onCreate={() => handleNavigate('invoices-freight-create')}
+          onView={(row) => navigateTo(`/invoices-freight/view?id=${encodeURIComponent(row.invoiceFreightId)}`)}
+          onEdit={(row) => navigateTo(`/invoices-freight/edit?id=${encodeURIComponent(row.invoiceFreightId)}`)}
+        />
+      )
     }
     if (activePage === 'invoices-freight-create') {
-      return <CreateFreightInvoice onBack={() => handleNavigate('invoices-freight')} onSaved={() => handleNavigate('invoices-freight')} />
+      return <CreateFreightInvoice onBack={() => handleNavigate('invoices-freight')} onSaved={(status) => {
+        try {
+          sessionStorage.setItem('loomwise-freight-invoice-toast', status);
+        } catch (error) {
+          console.error('Unable to queue the freight invoice success message.', error);
+        }
+        handleNavigate('invoices-freight');
+      }} />
+    }
+    if (activePage === 'invoices-freight-view') {
+      const invoiceId = new URLSearchParams(window.location.search).get('id') || '';
+      return <FreightInvoiceDetail key={invoiceId || 'missing'} invoiceFreightId={invoiceId} onBack={() => handleNavigate('invoices-freight')} />
+    }
+    if (activePage === 'invoices-freight-edit') {
+      const invoiceId = new URLSearchParams(window.location.search).get('id') || '';
+      const record = getFreightInvoiceById(invoiceId);
+      if (!record) return <FreightInvoiceDetail key={invoiceId || 'missing'} invoiceFreightId={invoiceId} onBack={() => handleNavigate('invoices-freight')} />
+      return <CreateFreightInvoice key={`edit-${invoiceId}`} mode="edit" record={record} onBack={() => handleNavigate('invoices-freight')} onSaved={(status) => {
+        try {
+          sessionStorage.setItem('loomwise-freight-invoice-toast', status);
+        } catch (error) {
+          console.error('Unable to queue the freight invoice success message.', error);
+        }
+        handleNavigate('invoices-freight');
+      }} />
     }
     if (activePage === 'payment-receipt') {
-      return <PaymentReceipts onCreate={() => handleNavigate('payment-receipt-create')} />
+      return <PaymentReceipts
+        onCreate={() => handleNavigate('payment-receipt-create')}
+        onView={(row) => navigateTo(`/payment-receipt/${encodeURIComponent(row.paymentId)}/view`)}
+      />
     }
     if (activePage === 'payment-receipt-create') {
       return <CreatePaymentReceipt onBack={() => handleNavigate('payment-receipt')} onSaved={() => handleNavigate('payment-receipt')} />
+    }
+    if (activePage === 'payment-receipt-view') {
+      const paymentId = paymentReceiptIdFromPath(window.location.pathname)
+        || new URLSearchParams(window.location.search).get('id')
+        || ''
+      return <PaymentReceiptDetail key={paymentId || 'missing'} paymentId={paymentId} onBack={() => handleNavigate('payment-receipt')} />
     }
     if (activePage === 'access-history') {
       return <AccessHistory />
     }
     if (activePage === 'setup-users') {
-      return <Users onCreate={() => handleNavigate('setup-users-create')} />
+      return (
+        <Users
+          onCreate={() => handleNavigate('setup-users-create')}
+          onView={(row) => navigateTo(`/setup/users/view?id=${encodeURIComponent(row.id)}`)}
+          onEdit={(row) => navigateTo(`/setup/users/edit?id=${encodeURIComponent(row.id)}`)}
+        />
+      )
     }
     if (activePage === 'setup-users-create') {
-      return <CreateUser onBack={() => handleNavigate('setup-users')} onSaved={() => handleNavigate('setup-users')} />
+      return <CreateUser key="create" branch={region} onBack={() => handleNavigate('setup-users')} onSaved={() => handleNavigate('setup-users')} />
+    }
+    if (activePage === 'setup-users-view' || activePage === 'setup-users-edit') {
+      const mode = activePage === 'setup-users-view' ? 'view' : 'edit'
+      const id = new URLSearchParams(window.location.search).get('id') || ''
+      return <CreateUser key={`${mode}-${id}`} mode={mode} user={getUserById(id)} onBack={() => handleNavigate('setup-users')} onSaved={() => handleNavigate('setup-users')} />
     }
     if (activePage === 'setup-roles') {
-      return <Roles onCreate={() => handleNavigate('setup-roles-create')} />
+      return <Roles
+        onCreate={() => handleNavigate('setup-roles-create')}
+        onView={(row) => handleNavigate('setup-roles-view', { query: { id: row.id } })}
+        onEdit={(row) => handleNavigate('setup-roles-edit', { query: { id: row.id } })}
+      />
     }
     if (activePage === 'setup-roles-create') {
       return <CreateRole onBack={() => handleNavigate('setup-roles')} onSaved={() => handleNavigate('setup-roles')} />
     }
+    if (activePage === 'setup-roles-view') {
+      const id = new URLSearchParams(window.location.search).get('id') || ''
+      return <ViewRole key={`view-${id}`} roleId={id} onBack={() => handleNavigate('setup-roles')} />
+    }
+    if (activePage === 'setup-roles-edit') {
+      const id = new URLSearchParams(window.location.search).get('id') || ''
+      return <EditRole key={`edit-${id}`} roleId={id} onBack={() => handleNavigate('setup-roles')} onSaved={() => handleNavigate('setup-roles')} />
+    }
     if (activePage === 'setup-process-flow') {
-      return <ProcessFlow onCreate={() => handleNavigate('setup-process-flow-create')} />
+      return <ProcessFlow
+        onCreate={() => handleNavigate('setup-process-flow-create')}
+        onView={(row) => handleNavigate('setup-process-flow-view', { query: { id: row.processId } })}
+        onEdit={(row) => handleNavigate('setup-process-flow-edit', { query: { id: row.processId } })}
+        onClone={(row) => handleNavigate('setup-process-flow-clone', { query: { id: row.processId } })}
+      />
     }
     if (activePage === 'setup-process-flow-create') {
       return <CreateProcessFlow onBack={() => handleNavigate('setup-process-flow')} onSaved={() => handleNavigate('setup-process-flow')} />
     }
+    if (activePage === 'setup-process-flow-view' || activePage === 'setup-process-flow-edit' || activePage === 'setup-process-flow-clone') {
+      const mode = activePage === 'setup-process-flow-view' ? 'view' : activePage === 'setup-process-flow-clone' ? 'clone' : 'edit'
+      const pathMatch = (window.location.pathname || '').match(/^\/setup\/process-flow\/(?:view|edit|clone)\/(.+)$/)
+      const id = new URLSearchParams(window.location.search).get('id') || (pathMatch ? decodeURIComponent(pathMatch[1]) : '')
+      return <ProcessFlowForm
+        key={`${mode}-${id}`}
+        mode={mode}
+        processId={id}
+        onBack={() => handleNavigate('setup-process-flow')}
+        onSaved={() => handleNavigate('setup-process-flow')}
+        onOpenEdit={(newId) => handleNavigate('setup-process-flow-edit', { query: { id: newId } })}
+      />
+    }
     if (activePage === 'setup-bank') {
-      return <Bank onCreate={() => handleNavigate('setup-bank-create')} />
+      return <Bank
+        onCreate={() => handleNavigate('setup-bank-create')}
+        onView={(row) => handleNavigate('setup-bank-view', { query: { id: row.bankId } })}
+        onEdit={(row) => handleNavigate('setup-bank-edit', { query: { id: row.bankId } })}
+      />
     }
     if (activePage === 'setup-bank-create') {
       return <CreateBank onBack={() => handleNavigate('setup-bank')} onSaved={() => handleNavigate('setup-bank')} />
     }
+    if (activePage === 'setup-bank-view' || activePage === 'setup-bank-edit') {
+      const mode = activePage === 'setup-bank-view' ? 'view' : 'edit'
+      const id = new URLSearchParams(window.location.search).get('id') || ''
+      return <BankForm key={`${mode}-${id}`} mode={mode} bankId={id} onBack={() => handleNavigate('setup-bank')} onSaved={() => handleNavigate('setup-bank')} />
+    }
     if (activePage === 'setup-branch') {
-      return <Branch onCreate={() => handleNavigate('setup-branch-create')} />
+      return <Branch
+        onCreate={() => handleNavigate('setup-branch-create')}
+        onView={(row) => handleNavigate('setup-branch-view', { query: { id: row.branchCode } })}
+        onEdit={(row) => handleNavigate('setup-branch-edit', { query: { id: row.branchCode } })}
+      />
     }
     if (activePage === 'setup-branch-create') {
       return <CreateBranch onBack={() => handleNavigate('setup-branch')} onSaved={() => handleNavigate('setup-branch')} />
     }
-    if (activePage === 'products') {
-      return <Products onCreate={() => handleNavigate('products-create')} />
+    if (activePage === 'setup-branch-view' || activePage === 'setup-branch-edit') {
+      const mode = activePage === 'setup-branch-view' ? 'view' : 'edit'
+      const id = new URLSearchParams(window.location.search).get('id') || ''
+      return <BranchForm key={`${mode}-${id}`} mode={mode} branchCode={id} onBack={() => handleNavigate('setup-branch')} onSaved={() => handleNavigate('setup-branch')} />
     }
-    if (activePage === 'products-create') {
-      return <CreateProduct onBack={() => handleNavigate('products')} onSaved={() => handleNavigate('products')} />
+    if (activePage === 'products') {
+      return <Products
+        onCreate={() => handleNavigate('products-create')}
+        onView={(row) => handleNavigate('products-view', { query: { id: row.productId } })}
+        onEdit={(row) => handleNavigate('products-edit', { query: { id: row.productId } })}
+        onClone={(row) => handleNavigate('products-clone', { query: { id: row.productId } })}
+      />
+    }
+    if (activePage === 'products-create' || activePage === 'products-view' || activePage === 'products-edit' || activePage === 'products-clone') {
+      const mode = activePage === 'products-view' ? 'view' : activePage === 'products-edit' ? 'edit' : activePage === 'products-clone' ? 'clone' : 'create'
+      const id = new URLSearchParams(window.location.search).get('id') || ''
+      return <ProductForm key={`${mode}-${id}`} mode={mode} productId={id} onBack={() => handleNavigate('products')} onSaved={() => handleNavigate('products')} />
     }
     if (activePage === 'settings-organization') {
       return <OrganizationSettings />
@@ -613,6 +809,15 @@ export default function App() {
       <div className="app-auth-loading" aria-live="polite" aria-busy="true">
         <div className="app-auth-loading__spinner" />
         <span className="app-auth-loading__text">Loading...</span>
+      </div>
+    )
+  }
+
+  if (authError && !user) {
+    return (
+      <div className="app-auth-loading" role="alert">
+        <span className="app-auth-loading__text">{authError}</span>
+        <button type="button" onClick={refresh}>Retry</button>
       </div>
     )
   }
@@ -660,15 +865,15 @@ export default function App() {
                             ? 'purchase-orders'
                             : activePage === 'purchase-payment-create'
                               ? 'purchase-payment'
-                              : activePage === 'shipment-create'
+                              : activePage === 'shipment-create' || activePage === 'shipment-view'
                                 ? 'shipment'
-                                : activePage === 'invoices-freight-create'
+                                : activePage === 'invoices-freight-create' || activePage === 'invoices-freight-view' || activePage === 'invoices-freight-edit'
                                   ? 'invoices-freight'
-                                  : activePage === 'payment-receipt-create'
+                                  : activePage === 'payment-receipt-create' || activePage === 'payment-receipt-view'
                                     ? 'payment-receipt'
-                                    : activePage === 'setup-users-create'
+                                    : activePage.startsWith('setup-users-')
                                       ? 'setup-users'
-                                      : activePage === 'setup-roles-create'
+                                      : activePage.startsWith('setup-roles-')
                                         ? 'setup-roles'
                                         : activePage === 'setup-process-flow-create'
                                           ? 'setup-process-flow'
@@ -676,7 +881,7 @@ export default function App() {
                                             ? 'setup-bank'
                                             : activePage === 'setup-branch-create'
                                               ? 'setup-branch'
-                                              : activePage === 'products-create'
+                                              : activePage.startsWith('products-')
                                                 ? 'products'
                                                 : activePage
           }
@@ -684,6 +889,8 @@ export default function App() {
           mobileOpen={mobileNavOpen}
           onCloseMobile={() => setMobileNavOpen(false)}
           onHoverChange={setSidebarExpanded}
+          region={region}
+          onRegionChange={setRegion}
         />
       </div>
       <div className={`app-shell__main ${sidebarExpanded ? 'app-shell__main--sidebar-expanded' : ''}`}>
@@ -702,3 +909,12 @@ export default function App() {
     </div>
   )
 }
+
+
+
+
+
+
+
+
+
